@@ -9,6 +9,17 @@ describe("createStyleSheet (browser)", () => {
 		document.body.innerHTML = "";
 	});
 
+	test("should use the instance as its own scope", () => {
+		const coulis = createCoulis({
+			properties() {
+				return { color: true };
+			},
+		});
+
+		// One document, so one set of style sheets: there is nothing to scope.
+		expect(coulis.createScope()).toBe(coulis);
+	});
+
 	test("should create one <style> element per type in <head>", () => {
 		createStyleSheet("longhand");
 		createStyleSheet("longhand");

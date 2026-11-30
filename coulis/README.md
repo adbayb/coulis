@@ -167,7 +167,7 @@ Rendering style sheets on the server prevents FOUC (Flash Of Unstyled Content), 
 | `getCriticalStyleSheets(html)` | The style sheets a rendered HTML needs: its atomic rules, plus every global rule and keyframes | The rendered HTML is available (e.g. `renderToString`)        |
 | `getStyleSheets()`             | Every style sheet generated so far by the instance                                             | The rendered HTML is not available (e.g. streaming rendering) |
 
-Styles are cached for the instance lifetime, so a server instance shares them across requests: prefer `getCriticalStyleSheets` so each page only ships its own CSS.
+Styles are cached for the instance lifetime, so a server instance shares them across requests: prefer `getCriticalStyleSheets` so each page only ships its own CSS, and set the values computed at runtime with [custom properties](#how-to-style-with-values-computed-at-runtime).
 
 With the rendered HTML (critical styles):
 
@@ -217,6 +217,27 @@ For more server-side integration recipes, the following examples can be checked:
     - [Vite.js with server-side rendering](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react/src/entry-server.tsx).
 - **Other frameworks** (Angular, Vue, ...)
     - Welcome to any contribution.
+
+### How to style with values computed at runtime?
+
+A rule is kept for the instance lifetime: this is what makes repeated styles cheap. A value computed at runtime (a position, a size taken from data, ...) would add a rule for each new value, kept in the memory of a server and in the style sheets of a document. Set it with a [custom property](https://developer.mozilla.org/en-US/docs/Web/CSS/--*) instead, so that a single rule serves every value:
+
+```tsx
+const className = createStyles({ transform: "translateX(var(--x))" }); // One rule, whatever the value.
+
+const Item = ({ x }: { x: number }) => {
+	return (
+		<div
+			className={className}
+			style={{ "--x": `${x}px` } as CSSProperties}
+		/>
+	);
+};
+```
+
+The same goes for global styles and keyframes: keep them the same for every render, and select what changes at runtime with an attribute (e.g. `[data-theme="dark"]`) or set it with a custom property. On a server, it also keeps the renders running at the same time from seeing each other's global rules.
+
+In development, a warning is logged once a property (or the global styles) reaches 100 distinct rules. Nothing is checked in production.
 
 ### How to update or remove global styles?
 

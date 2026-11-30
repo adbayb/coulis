@@ -159,6 +159,20 @@ export const createCoulis: CreateCoulis<{
 			// Arrays are not cached: kept by reference, each call with a new array would add an entry.
 			if (typeof value !== "object") {
 				classNameByValue.set(value, className);
+
+				// Nested conditions: once `process.env.NODE_ENV` is replaced, minifiers remove them entirely (merged, the `process` check stays).
+				if (typeof process !== "undefined") {
+					// oxlint-disable-next-line unicorn/no-lonely-if
+					if (
+						process.env.NODE_ENV !== "production" &&
+						classNameByValue.size === MAX_EXPECTED_RULES
+					) {
+						warnUnboundedRules(
+							`values of a property (the last one: \`${property.createDeclaration(value)}\`)`,
+							"Set a value that changes at runtime with a custom property: a `var(--name)` style value, and `--name` in the `style` attribute of the element.",
+						);
+					}
+				}
 			}
 		}
 
@@ -185,6 +199,20 @@ export const createCoulis: CreateCoulis<{
 			className = createClassName(input);
 			sheets.global.setRule(className, createRule);
 			globalClassNameByInput.set(input, className);
+
+			// Nested conditions: see `getAtomicClassName`.
+			if (typeof process !== "undefined") {
+				// oxlint-disable-next-line unicorn/no-lonely-if
+				if (
+					process.env.NODE_ENV !== "production" &&
+					globalClassNameByInput.size === MAX_EXPECTED_RULES
+				) {
+					warnUnboundedRules(
+						"global styles or keyframes",
+						"Keep them the same for every render: select what changes at runtime with an attribute (e.g. `[data-theme=dark]`), or set it with a custom property.",
+					);
+				}
+			}
 		}
 
 		return className;
@@ -389,4 +417,24 @@ const joinClassNames = (classNames: string, className: ClassName) => {
 	return classNames && className
 		? getJoinedClassNames(classNames)(className)
 		: classNames || className;
+};
+
+/**
+ * The number of rules (per property and state, or global) from which their source is reported as
+ * unbounded. Styles written in the code stay far below it.
+ */
+const MAX_EXPECTED_RULES = 100;
+
+/**
+ * Warns, in development only, that rules keep being created from values computed at runtime: a rule
+ * is kept for the instance lifetime, so they would accumulate (in the memory of a server, in the
+ * style sheets of a document).
+ *
+ * @param source - What creates the rules.
+ * @param advice - How to create a single rule instead.
+ */
+const warnUnboundedRules = (source: string, advice: string) => {
+	console.warn(
+		`coulis: ${MAX_EXPECTED_RULES} distinct ${source} were created, each one adding a rule kept for the instance lifetime. ${advice}`,
+	);
 };

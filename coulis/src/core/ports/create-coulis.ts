@@ -32,20 +32,7 @@ export type CreateCoulis<
 	shorthands?: Shorthands;
 	states?: States;
 	theme?: Theme;
-}) => Coulis<CreateCoulisGeneric, Properties, Shorthands, States>;
-
-/** Style sheets to render as `<style>` elements. `String()` gives the `<style>` tags. */
-export type StyleSheets = {
-	attributes: Record<"data-coulis-cache" | "data-coulis-type", string>;
-	content: string;
-}[] & { toString: () => string };
-
-type Coulis<
-	CreateCoulisGeneric extends { Output: unknown },
-	Properties extends PropertiesLike,
-	Shorthands extends ShorthandsLike<Properties> | undefined,
-	States extends StatesLike | undefined,
-> = {
+}) => {
 	/**
 	 * Creates a CSS `@keyframes` animation rule from a map of keyframe selectors (e.g. `"from"`,
 	 * `"to"`, `"50%"`, or a plain number interpreted as a percentage) to style objects. Returns the
@@ -60,23 +47,6 @@ type Coulis<
 	 * 	createStyles({ animation: `${spin} 1s linear infinite` });
 	 */
 	createKeyframes: (input: Keyframes<Properties, Shorthands>) => CreateCoulisGeneric["Output"];
-	/**
-	 * Creates a scope: an instance with the same methods, for the styles of one unit of work such
-	 * as a server request. On a server, the styles created through a scope (atomic rules, global
-	 * rules, keyframes) are kept apart from the instance and from the other scopes, and are
-	 * released with the scope: a long-running server does not accumulate them, and concurrent
-	 * renders never see each other's styles. The style sheets of a scope hold the ones of the
-	 * instance, then its own.
-	 *
-	 * In the browser (one document, so nothing to scope) and on React Native, the scope is the
-	 * instance itself.
-	 *
-	 * @example
-	 * 	const scope = createScope(); // One per request, handed to components (e.g. through a context).
-	 * 	const body = renderToString(<App scope={scope} />);
-	 * 	const html = `<head>${String(scope.getStyleSheets())}</head><body>${body}</body>`;
-	 */
-	createScope: () => Coulis<CreateCoulisGeneric, Properties, Shorthands, States>;
 	/**
 	 * Creates the styles of a given style object. On the web, each property/value pair produces its
 	 * own atomic CSS rule and the space-separated class names are returned (identical inputs always
@@ -145,3 +115,9 @@ type ResolveTheme<WithCSSVariables extends boolean, Theme> = Theme extends Recor
 		? Theme
 		: WithNewLeafNodes<Theme, string>
 	: undefined;
+
+/** Style sheets to render as `<style>` elements. `String()` gives the `<style>` tags. */
+type StyleSheets = {
+	attributes: Record<"data-coulis-cache" | "data-coulis-type", string>;
+	content: string;
+}[] & { toString: () => string };

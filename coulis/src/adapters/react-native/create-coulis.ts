@@ -1,5 +1,4 @@
 import { isObject } from "../../core/entities/primitive";
-import type { RecordLike } from "../../core/entities/primitive";
 import { resolvePropertyValue } from "../../core/entities/style";
 import type { CreateCoulis } from "../../core/ports/create-coulis";
 import { createUnsupportedLogger } from "./helpers";
@@ -7,32 +6,16 @@ import { transformDimension } from "./transformers/dimension";
 
 type CreateCoulisOutput = Record<string, unknown>;
 
-type Generic = {
-	Input: { WithCSSVariables: false };
-	Output: CreateCoulisOutput;
-};
-
-/**
- * The methods of an instance, with inputs as plain records: the contract types (too complex to name
- * here) are checked against the ones `createCoulis` returns.
- */
-type Instance = {
-	createKeyframes: () => CreateCoulisOutput;
-	createScope: () => Instance;
-	createStyles: (input: RecordLike) => CreateCoulisOutput;
-	getContract: () => { propertyNames: never[] };
-	getCriticalStyleSheets: () => never[];
-	getStyleSheets: () => never[];
-	setGlobalStyles: () => () => void;
-};
-
 /**
  * Creates a React Native instance that resolves styles to native values and dimensions.
  *
  * @param contract - Style properties, theme, states, and shorthand definitions.
  * @returns React Native styling methods for the configured contract.
  */
-export const createCoulis: CreateCoulis<Generic> = (contract) => {
+export const createCoulis: CreateCoulis<{
+	Input: { WithCSSVariables: false };
+	Output: CreateCoulisOutput;
+}> = (contract) => {
 	const unsupportedLogger = createUnsupportedLogger();
 
 	const properties = contract.properties(
@@ -55,15 +38,11 @@ export const createCoulis: CreateCoulis<Generic> = (contract) => {
 		);
 	};
 
-	const instance: Instance = {
+	return {
 		createKeyframes() {
 			unsupportedLogger.warnUnsupportedMethod("createKeyframes");
 
 			return {};
-		},
-		createScope() {
-			// Styles are plain objects: there is nothing to scope.
-			return instance;
 		},
 		createStyles(input) {
 			const cacheKey = JSON.stringify(input);
@@ -77,7 +56,7 @@ export const createCoulis: CreateCoulis<Generic> = (contract) => {
 			const styles: CreateCoulisOutput = {};
 
 			for (const propertyName of Object.keys(input)) {
-				const value = input[propertyName];
+				const value = input[propertyName as keyof typeof input];
 
 				const expandedPropertyNames = (shorthands[propertyName] ?? [
 					propertyName,
@@ -119,6 +98,4 @@ export const createCoulis: CreateCoulis<Generic> = (contract) => {
 			};
 		},
 	};
-
-	return instance;
 };

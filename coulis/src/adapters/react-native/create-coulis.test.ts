@@ -78,12 +78,6 @@ describe("createCoulis (react-native adapter)", () => {
 		expect(createStyles(input)).toStrictEqual({ width: 100 });
 	});
 
-	test("should use the instance as its own scope", () => {
-		const coulis = createInstance();
-
-		expect(coulis.createScope()).toBe(coulis);
-	});
-
 	test("should return property names from getContract", () => {
 		const { getContract } = createInstance();
 

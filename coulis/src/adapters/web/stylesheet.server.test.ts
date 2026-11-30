@@ -15,28 +15,6 @@ describe("createStyleSheet (server)", () => {
 		});
 	});
 
-	test("should layer a sheet over its parent", () => {
-		const parent = createStyleSheet("longhand");
-		const sheet = createStyleSheet("longhand", parent);
-
-		parent.setRule("c1", createRedColorRule);
-		sheet.setRule("c1", createRedColorRule);
-		sheet.setRule("c2", createFlexDisplayRule);
-
-		// A rule of the parent is not held twice, and the parent is left untouched.
-		expect(sheet.serialize()).toStrictEqual({
-			cache: "c1,c2",
-			content: ".c1{color:red;}.c2{display:flex;}",
-		});
-
-		expect(sheet.serialize(new Set(["c2"]))).toStrictEqual({
-			cache: "c2",
-			content: ".c2{display:flex;}",
-		});
-
-		expect(parent.serialize()).toStrictEqual({ cache: "c1", content: ".c1{color:red;}" });
-	});
-
 	test("should only keep included rules", () => {
 		const sheet = createStyleSheet("longhand");
 

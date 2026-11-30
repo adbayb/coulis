@@ -1,4 +1,4 @@
-export const IS_BROWSER_ENVIRONMENT = typeof window !== "undefined";
+const IS_BROWSER_ENVIRONMENT = typeof window !== "undefined";
 
 /**
  * Style sheets are rendered in this order so that the more precise rules take precedence over the
@@ -18,8 +18,6 @@ export type ClassName = string;
 export type Rule = string;
 
 export type StyleSheet = {
-	/** Whether the sheet holds a rule for a given class name. */
-	hasRule: (className: ClassName) => boolean;
 	/** Removes a rule. Only supported for the `global` sheet: atomic rules are never removed. */
 	removeRule: (className: ClassName, rule: Rule) => void;
 	/**
@@ -62,14 +60,10 @@ type SerializedRules = {
  * Rules are inserted synchronously so that styles apply as soon as `createStyles` returns: layout
  * reads made right after (for example, in React layout effects) see the styled layout.
  *
- * A sheet can be layered over a parent one (see `createScope`): it only holds the rules its parent
- * does not have, and it serializes the rules of both, the parent ones first.
- *
  * @param type - The style type.
- * @param parent - The sheet this one is layered over, if any.
  * @returns The style sheet.
  */
-export const createStyleSheet = (type: StyleType, parent?: StyleSheet): StyleSheet => {
+export const createStyleSheet = (type: StyleType): StyleSheet => {
 	let element: CoulisStyleElement | undefined;
 	let ruleByClassName = new Map<ClassName, Rule>();
 	// Serializations reused until a rule is inserted or removed: the one of every rule, and the one of the last used class names.
@@ -95,44 +89,7 @@ export const createStyleSheet = (type: StyleType, parent?: StyleSheet): StyleShe
 		ruleByClassName = element.coulisRules;
 	}
 
-	const serialize: StyleSheet["serialize"] = (usedClassNames) => {
-		const keptClassNames = type === "global" ? undefined : usedClassNames;
-
-		const reusedRules = keptClassNames
-			? keptClassNames === serializedUsedClassNames && serializedUsedRules
-			: serializedRules;
-
-		if (reusedRules) {
-			return reusedRules;
-		}
-
-		let cache = "";
-		let content = "";
-
-		for (const [className, rule] of ruleByClassName) {
-			if (rule && (!keptClassNames || keptClassNames.has(className))) {
-				cache += cache ? `,${className}` : className;
-				content += rule;
-			}
-		}
-
-		const output = { cache, content };
-
-		// An element shares its rules with other instances, which change them without notice: only in-memory rules are reused.
-		if (!element && keptClassNames) {
-			serializedUsedRules = output;
-			serializedUsedClassNames = keptClassNames;
-		} else if (!element) {
-			serializedRules = output;
-		}
-
-		return output;
-	};
-
 	return {
-		hasRule(className) {
-			return ruleByClassName.has(className);
-		},
 		removeRule(className, rule) {
 			ruleByClassName.delete(className);
 			serializedRules = undefined;
@@ -143,23 +100,41 @@ export const createStyleSheet = (type: StyleType, parent?: StyleSheet): StyleShe
 				element.textContent = element.textContent.replace(serializeRule(rule), "");
 			}
 		},
-		serialize: parent
-			? (usedClassNames) => {
-					// The rules of the parent first, then the ones of the sheet.
-					const parentRules = parent.serialize(usedClassNames);
-					const rules = serialize(usedClassNames);
+		serialize(usedClassNames) {
+			const keptClassNames = type === "global" ? undefined : usedClassNames;
 
-					return {
-						cache:
-							parentRules.cache && rules.cache
-								? `${parentRules.cache},${rules.cache}`
-								: parentRules.cache || rules.cache,
-						content: parentRules.content + rules.content,
-					};
+			const reusedRules = keptClassNames
+				? keptClassNames === serializedUsedClassNames && serializedUsedRules
+				: serializedRules;
+
+			if (reusedRules) {
+				return reusedRules;
+			}
+
+			let cache = "";
+			let content = "";
+
+			for (const [className, rule] of ruleByClassName) {
+				if (rule && (!keptClassNames || keptClassNames.has(className))) {
+					cache += cache ? `,${className}` : className;
+					content += rule;
 				}
-			: serialize,
+			}
+
+			const output = { cache, content };
+
+			// An element shares its rules with other instances, which change them without notice: only in-memory rules are reused.
+			if (!element && keptClassNames) {
+				serializedUsedRules = output;
+				serializedUsedClassNames = keptClassNames;
+			} else if (!element) {
+				serializedRules = output;
+			}
+
+			return output;
+		},
 		setRule(className, createRule) {
-			if (ruleByClassName.has(className) || parent?.hasRule(className)) {
+			if (ruleByClassName.has(className)) {
 				return;
 			}
 

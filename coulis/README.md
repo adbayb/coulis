@@ -167,7 +167,7 @@ Rendering style sheets on the server prevents FOUC (Flash Of Unstyled Content), 
 | `getCriticalStyleSheets(html)` | The style sheets a rendered HTML needs: its atomic rules, plus every global rule and keyframes | The rendered HTML is available (e.g. `renderToString`)        |
 | `getStyleSheets()`             | Every style sheet generated so far by the instance                                             | The rendered HTML is not available (e.g. streaming rendering) |
 
-Styles are cached for the instance lifetime, so a server instance shares them across requests: prefer `getCriticalStyleSheets` so each page only ships its own CSS, and create the styles that depend on the request through a [scope](#how-to-keep-the-styles-of-a-server-request-apart).
+Styles are cached for the instance lifetime, so a server instance shares them across requests: prefer `getCriticalStyleSheets` so each page only ships its own CSS.
 
 With the rendered HTML (critical styles):
 
@@ -217,53 +217,6 @@ For more server-side integration recipes, the following examples can be checked:
     - [Vite.js with server-side rendering](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react/src/entry-server.tsx).
 - **Other frameworks** (Angular, Vue, ...)
     - Welcome to any contribution.
-
-### How to keep the styles of a server request apart?
-
-An instance lives as long as its server and keeps every rule it creates: this is what makes repeated styles cheap. It has two consequences for styles that depend on the request (values computed from data, per-page global rules):
-
-- Each new value adds a rule that stays in memory, and `getStyleSheets` sends all of them to every page.
-- Global rules set during a render are visible to the renders running at the same time (e.g. concurrent streaming).
-
-`createScope` creates a scope: an instance with the same methods, layered over the main one. The rules created through a scope (atomic rules, global rules, keyframes) are kept in the scope only, and are released with it. Its style sheets hold the rules of the main instance, then its own.
-
-```tsx
-import { renderToString } from "react-dom/server";
-import { App } from "./App";
-import { coulis } from "./helpers/coulis"; // Factory instance created via `createCoulis` (see quickstart guide)
-
-export const renderHtml = () => {
-	const scope = coulis.createScope(); // One per request.
-	const bodyContent = renderToString(<App scope={scope} />);
-	const headContent = String(scope.getStyleSheets());
-
-	return `<html>
-		<head>
-			${headContent}
-		</head>
-		<body>
-			<div id="root">${bodyContent}</div>
-		</body>
-	</html>`;
-};
-```
-
-Hand the scope to the components creating request-dependent styles, the way your framework shares a value with a tree (a context with React, `provide` with Vue, ...), and keep the main instance for the styles that do not depend on the request:
-
-```tsx
-const itemClassName = coulis.createStyles({ display: "inline-block" }); // Created once, kept by the instance.
-
-const Item = ({ scope, x }: { scope: typeof coulis; x: number }) => {
-	// Created for this request, released with its scope.
-	return (
-		<div
-			className={`${itemClassName} ${scope.createStyles({ transform: `translateX(${x}px)` })}`}
-		/>
-	);
-};
-```
-
-A scope creates its rules again for each request, where the main instance creates them once: use it for request-dependent styles only. In the browser, there is one document, so nothing to scope: `createScope` returns the instance itself, and the same component code runs on both sides.
 
 ### How to update or remove global styles?
 
@@ -362,7 +315,6 @@ The API is identical to the web adapter with the following differences:
 | `createKeyframes`                          | Injects `@keyframes` rule, returns class name | ⚠️ Not supported — logs a warning and returns `{}` |
 | `setGlobalStyles`                          | Injects global CSS rules                      | ⚠️ Not supported — logs a warning and does nothing |
 | `getStyleSheets`, `getCriticalStyleSheets` | Return style sheets to render (for SSR)       | ⚠️ Not supported — logs a warning and returns `[]` |
-| `createScope`                              | Returns a scope on a server                   | Returns the instance itself                        |
 
 Theme values are passed as-is (raw values, not CSS custom properties).
 
@@ -387,7 +339,7 @@ Minified, tree-shaken browser ESM bundles measured with esbuild 0.28.2 (`bundle:
 
 | Library                     | Version   | Minified + gzip |
 | --------------------------- | --------- | --------------: |
-| Coulis                      | workspace |         2.76 kB |
+| Coulis                      | workspace |         2.61 kB |
 | Emotion (`@emotion/css`)    | 11.13.5   |         6.28 kB |
 | Goober                      | 2.1.19    |         1.11 kB |
 | styled-components           | 6.6.0     |        10.99 kB |

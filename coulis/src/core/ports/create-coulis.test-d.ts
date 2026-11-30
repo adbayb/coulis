@@ -105,13 +105,6 @@ describe("createCoulis (port)", () => {
 		});
 
 		expectTypeOf(coulis.createStyles).returns.toEqualTypeOf<string>();
-		// A scope has the methods of its instance, with the same contract.
-		expectTypeOf(coulis.createScope().createStyles).returns.toEqualTypeOf<string>();
-
-		coulis.createScope().createStyles({
-			// @ts-expect-error Should only accept the properties of the contract
-			unknownProperty: "value",
-		});
 	});
 
 	test("should type `createStyles` given lighter contract", () => {
@@ -270,9 +263,6 @@ const createCoulisFake: CreateCoulis<{
 	return {
 		createKeyframes() {
 			return "fake";
-		},
-		createScope() {
-			return this;
 		},
 		createStyles() {
 			return "fake";

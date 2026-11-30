@@ -167,7 +167,14 @@ Rendering style sheets on the server prevents FOUC (Flash Of Unstyled Content), 
 | `getCriticalStyleSheets(html)` | The style sheets a rendered HTML needs: its atomic rules, plus every global rule and keyframes | The rendered HTML is available (e.g. `renderToString`)        |
 | `getStyleSheets()`             | Every style sheet generated so far by the instance                                             | The rendered HTML is not available (e.g. streaming rendering) |
 
-Styles are cached for the instance lifetime, so a server instance shares them across requests: prefer `getCriticalStyleSheets` so each page only ships its own CSS, and set the values computed at runtime with [custom properties](#how-to-style-with-values-computed-at-runtime).
+> [!NOTE]
+> Rules are not scoped per server request: an instance keeps every rule it creates and shares them across requests. It is what makes a server render fast (a style already seen costs a lookup), and it is safe as long as styles are written in the code:
+>
+> - **Bounded**: atomic rules are deduplicated, so their number follows the styles of the application, not its traffic.
+> - **Harmless**: an atomic rule only applies to the elements carrying its class name, so a rule created for another page changes nothing in the current one.
+> - **Precise when needed**: `getCriticalStyleSheets` only keeps the atomic rules of the given HTML, whatever the other requests created. `getStyleSheets` sends the rules created so far, as a style sheet built ahead of time would.
+>
+> Two things follow. Values computed at runtime must not create rules (see [how to style with them](#how-to-style-with-values-computed-at-runtime)). And rules are kept in their creation order, which depends on the pages rendered before: when two states of a same property can match at once with the same specificity (e.g. `:hover` and `:focus`), make the intended one win in the state itself (e.g. `coulis[selector]:focus:focus{coulis[declaration]}`) instead of relying on that order.
 
 With the rendered HTML (critical styles):
 
@@ -220,7 +227,13 @@ For more server-side integration recipes, the following examples can be checked:
 
 ### How to style with values computed at runtime?
 
-A rule is kept for the instance lifetime: this is what makes repeated styles cheap. A value computed at runtime (a position, a size taken from data, ...) would add a rule for each new value, kept in the memory of a server and in the style sheets of a document. Set it with a [custom property](https://developer.mozilla.org/en-US/docs/Web/CSS/--*) instead, so that a single rule serves every value:
+A rule is kept for the instance lifetime, and shared by every request on a server: this is what makes repeated styles cheap. It only holds for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, and these rules are never released:
+
+- **Memory**: they accumulate for as long as the server runs, and in the style sheets of a document for as long as the page stays open.
+- **Response size**: `getStyleSheets` sends them to every page.
+- **Privacy**: a value taken from the data of a request ends up in the pages sent to the others.
+
+Set such a value with a [custom property](https://developer.mozilla.org/en-US/docs/Web/CSS/--*) instead: the rule is written once, and the value stays in the element.
 
 ```tsx
 const className = createStyles({ transform: "translateX(var(--x))" }); // One rule, whatever the value.
@@ -235,9 +248,9 @@ const Item = ({ x }: { x: number }) => {
 };
 ```
 
-The same goes for global styles and keyframes: keep them the same for every render, and select what changes at runtime with an attribute (e.g. `[data-theme="dark"]`) or set it with a custom property. On a server, it also keeps the renders running at the same time from seeing each other's global rules.
+The same goes for global styles and keyframes: keep them the same for every render, and select what changes at runtime with an attribute (e.g. `[data-theme="dark"]`) or set it with a custom property. Global rules apply to every page, so on a server, one set for a request would also style the pages of the others.
 
-In development, a warning is logged once a property (or the global styles) reaches 100 distinct rules. Nothing is checked in production.
+Since nothing fails when this is missed (the page looks right, the rules only pile up), Coulis checks it for you: in development, a warning is logged once a property (or the global styles and keyframes) reaches 100 distinct rules, far above what styles written in the code create. Nothing is checked in production, and the check is removed from production bundles.
 
 ### How to update or remove global styles?
 

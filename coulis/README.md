@@ -205,7 +205,15 @@ Every atomic rule has the same specificity (a single class), so when two rules s
 | `atShorthand` | CSS shorthand properties in a state starting with an at-rule | They override base values (e.g. a media query) |
 | `atLonghand`  | Every other property in a state starting with an at-rule     | They override everything above                 |
 
-So the result does not depend on the order of class names or of calls:
+It brings:
+
+- **Predictable styles**: for these conflicts, the result does not depend on the order of class names, calls, or components, so a component renders the same wherever it is used.
+- **Flat specificity**: Coulis never raises specificity to settle a conflict (no `!important`, nested selectors, or repeated classes), so every rule stays a single class, easy to override.
+- **Shorthands and longhands that combine**: `margin` and `marginLeft` can be set together, the longhand always refines the shorthand.
+- **Responsive values that just work**: a value set in a media query state overrides the base one, without raising its specificity.
+- **The same order on a server and in the browser**: style sheets are rendered and hydrated in the same order.
+
+For example:
 
 ```tsx
 createStyles({ margin: 0, marginLeft: 8 }); // `margin-left: 8px` wins over `margin: 0`.

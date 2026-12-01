@@ -435,6 +435,6 @@ const MAX_EXPECTED_RULES = 100;
  */
 const warnUnboundedRules = (source: string, advice: string) => {
 	console.warn(
-		`coulis: ${MAX_EXPECTED_RULES} distinct ${source} were created, each one adding a rule kept for the instance lifetime. ${advice}`,
+		`coulis: ${MAX_EXPECTED_RULES} distinct ${source} were created, each one adding a rule kept for the instance lifetime. ${advice} Ignore this warning if these values are written in the code (e.g. a contract accepting more than ${MAX_EXPECTED_RULES} values for a property).`,
 	);
 };

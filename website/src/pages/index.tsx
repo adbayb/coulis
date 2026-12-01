@@ -65,35 +65,39 @@ export default function HomePage() {
 					alignItems="center"
 					display="flex"
 					flexWrap="wrap"
-					gap={12}
-					paddingBottom={14}
-					paddingTop={10}
+					gap={{ base: 8, large: 12 }}
+					paddingBottom={{ base: 10, medium: 14 }}
+					paddingTop={{ base: 2, medium: 10 }}
 				>
 					<Box
 						alignItems="center"
 						backgroundColor="backgroundSecondary"
 						borderRadius="3xl"
 						display="flex"
-						height={190}
+						height={{ base: 120, medium: 190 }}
 						justifyContent="center"
-						width={190}
+						width={{ base: 120, medium: 190 }}
 					>
 						<img
 							alt=""
 							height={144}
 							src={`${process.env.BASE_PATH}/logo.svg`}
+							style={{ height: "auto", width: "76%" }}
 							width={144}
 						/>
 					</Box>
 					<Box
 						display="flex"
+						flexBasis={{ base: "100%", medium: 320 }}
 						flexDirection="column"
-						unsafe_style={{ flex: "1 1 320px" }}
+						flexGrow={1}
+						flexShrink={1}
+						minWidth={0}
 					>
 						<Box
 							as="h1"
 							color="foregroundPrimary"
-							fontSize="5xl"
+							fontSize={{ base: "4xl", medium: "5xl" }}
 							fontWeight="extrabold"
 							lineHeight="none"
 							unsafe_style={{ letterSpacing: "-0.055em" }}
@@ -103,7 +107,7 @@ export default function HomePage() {
 						<Box
 							as="p"
 							color="foregroundSecondary"
-							fontSize="2xl"
+							fontSize={{ base: "xl", medium: "2xl" }}
 							fontWeight="medium"
 							lineHeight="tight"
 							marginTop={4}
@@ -150,10 +154,15 @@ export default function HomePage() {
 					</Box>
 					<Box
 						borderColor="borderSecondary"
-						borderLeftStyle="solid"
+						borderLeftStyle={{ base: "none", large: "solid" }}
 						borderLeftWidth={1}
-						paddingLeft={9}
-						unsafe_style={{ flex: "0 0 auto" }}
+						borderTopStyle={{ base: "solid", large: "none" }}
+						borderTopWidth={1}
+						flexBasis={{ base: "100%", large: "auto" }}
+						flexGrow={0}
+						flexShrink={0}
+						paddingLeft={{ base: "none", large: 9 }}
+						paddingTop={{ base: 6, large: "none" }}
 					>
 						<Box
 							as="h2"

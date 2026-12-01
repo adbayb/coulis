@@ -80,9 +80,9 @@ export default function HomePage() {
 					>
 						<img
 							alt=""
-							height={150}
+							height={144}
 							src={`${process.env.BASE_PATH}/logo.svg`}
-							width={150}
+							width={144}
 						/>
 					</Box>
 					<Box

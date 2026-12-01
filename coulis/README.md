@@ -277,15 +277,25 @@ const { createStyles } = createCoulis({
 
 #### How to update or remove global styles?
 
-`setGlobalStyles` returns a function that removes the rules. Calls with the same input are reference counted: rules are removed once every caller has removed them. It allows, for example, theme-dependent global styles set by nested providers:
+`setGlobalStyles` returns a function that removes the rules. Calls with the same input are reference counted: rules are removed once every caller has removed them, so two components setting the same global styles do not remove them from each other.
+
+It suits global styles that exist only while something is rendered:
+
+- **A component's side effect on the page**: a modal locking the page scroll while it is open.
+- **A part of the application that unmounts**: the global styles of a route, a lazily loaded feature, or a micro-frontend, removed when it leaves the page.
+- **Styles depending on a value that cannot be selected with an attribute**: theme-dependent rules set by nested providers, when no element can carry a `data-theme` attribute for them.
 
 ```tsx
-useInsertionEffect(() => {
-	return setGlobalStyles({
-		body: { backgroundColor: theme.surface, color: theme.text },
-	});
-}, [theme]);
+const Modal = ({ children }: PropsWithChildren) => {
+	useInsertionEffect(() => {
+		return setGlobalStyles({ body: { overflow: "hidden" } }); // Removed when the last open modal closes.
+	}, []);
+
+	return <div role="dialog">{children}</div>;
+};
 ```
+
+Global styles that only switch between a few known values (a theme, a color scheme, a direction) do not need it: set them once, each one selected with an attribute (e.g. `[data-theme="dark"] body{...}`), and change the attribute. They stay the same for every render, keep their order, and work the same on a server, where removing a rule does not isolate a request: concurrent renders share the instance and see each other's global rules until they are removed.
 
 ### Rendering on the server
 

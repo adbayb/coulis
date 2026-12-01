@@ -2,7 +2,6 @@
 	"name": "@coulis/website",
 	"version": "0.0.0",
 	"private": true,
-	"type": "module",
 	"scripts": {
 		"build": "pnpm prepare:public && next build",
 		"prepare:public": "mkdir -p public && cp ../assets/logo.svg ./node_modules/@adbayb/design-system/public/*.woff2 ./public/",

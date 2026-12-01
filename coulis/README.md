@@ -13,7 +13,7 @@
 - Atomic CSS: one rule and one class name per property and value pair, reused by every component, so the style sheet grows with the number of distinct values instead of the number of components.
 - **No build setup**: styles are created at runtime, so there is no compiler, bundler plugin, or CSS extraction step to configure (see the [examples](#-examples) with Vite, Next.js, and Expo).
 - A [typed contract](#why-declare-a-contract): properties, theme tokens, custom shorthands, and states (pseudo-classes, media queries, ...) are declared once, checked by TypeScript, and shared by styles, global styles, and keyframes.
-- **Blazing fast runtime**: about 2x faster than Emotion and Goober in the browser, and on par with StyleX, whose styles are compiled at build time (see the [benchmarks](#-benchmarks)).
+- **Blazing fast runtime**: about 1.8x faster than Emotion and Goober in the browser, and on par with StyleX, whose styles are compiled at build time (see the [benchmarks](#-benchmarks)).
 - A tiny runtime without any dependency (see the [bundle size comparison](#bundle-size)).
 - **Framework independent** on the web: it returns plain class names and imports no framework.
 - [React Native support](#how-to-use-coulis-with-react-native) through a dedicated entry point sharing the same contract.
@@ -418,12 +418,12 @@ Theme values are passed as-is (raw values, not CSS custom properties).
 
 ### Runtime performance
 
-Median of three runs of `pnpm --filter @coulis/benchmark benchmark`, rendering a 1,000-row React table with React production builds (each library runs in a page of its own in the browser, and in a process of its own on the server). Higher throughput is better; dynamic styles are created during each render, except for StyleX whose styles are compiled at build time (one per value, selected during render with `props`). The server case renders to a string, extracts its styles (critical styles for Coulis with `getCriticalStyleSheets(html)` and for Emotion with `extractCritical`; none for StyleX, whose styles are a build-time style sheet), and encodes the response (the styles, then the HTML) as a server does to send it: every library then bears the cost of putting the rendered HTML together, instead of only the ones reading it to extract their styles.
+Median of three runs of `pnpm --filter @coulis/benchmark benchmark`, rendering a 1,000-row React table with React production builds (browser cases are bundled with esbuild and `process.env.NODE_ENV` set to `"production"`, as an application bundler does; each library runs in a page of its own in the browser, and in a process of its own on the server). Higher throughput is better; dynamic styles are created during each render, except for StyleX whose styles are compiled at build time (one per value, selected during render with `props`). The server case renders to a string, extracts its styles (critical styles for Coulis with `getCriticalStyleSheets(html)` and for Emotion with `extractCritical`; none for StyleX, whose styles are a build-time style sheet), and encodes the response (the styles, then the HTML) as a server does to send it: every library then bears the cost of putting the rendered HTML together, instead of only the ones reading it to extract their styles.
 
 | Runtime         | Coulis |           Emotion |            Goober | styled-components |              StyleX |
 | --------------- | -----: | ----------------: | ----------------: | ----------------: | ------------------: |
-| Browser (ops/s) |  1,815 | 816 (2.2x slower) | 867 (2.1x slower) | 625 (2.9x slower) | 1,689 (1.1x slower) |
-| Server (ops/s)  |  1,130 | 580 (1.9x slower) | 887 (1.3x slower) | 252 (4.5x slower) | 1,076 (1.1x slower) |
+| Browser (ops/s) |  1,666 | 922 (1.8x slower) | 947 (1.8x slower) | 614 (2.7x slower) | 1,531 (1.1x slower) |
+| Server (ops/s)  |  1,140 | 596 (1.9x slower) | 897 (1.3x slower) | 261 (4.4x slower) | 1,086 (1.0x slower) |
 
 These results are hardware- and runtime-dependent.
 

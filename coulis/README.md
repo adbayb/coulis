@@ -470,8 +470,8 @@ Median of three runs of `pnpm --filter @coulis/benchmark benchmark`, rendering a
 
 | Runtime         | Coulis |           Emotion |            Goober | styled-components |              StyleX |
 | --------------- | -----: | ----------------: | ----------------: | ----------------: | ------------------: |
-| Browser (ops/s) |  1,815 | 816 (2.2x slower) | 867 (2.1x slower) | 625 (2.9x slower) | 1,689 (1.1x slower) |
-| Server (ops/s)  |  1,130 | 580 (1.9x slower) | 887 (1.3x slower) | 252 (4.5x slower) | 1,076 (1.1x slower) |
+| Browser (ops/s) |  1,828 | 825 (2.2x slower) | 864 (2.1x slower) | 627 (2.9x slower) | 1,711 (1.1x slower) |
+| Server (ops/s)  |  1,160 | 596 (1.9x slower) | 905 (1.3x slower) | 259 (4.5x slower) | 1,095 (1.1x slower) |
 
 These results are hardware- and runtime-dependent.
 

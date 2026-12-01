@@ -1,6 +1,8 @@
 <div align="center">
-    <h1>🍩 Coulis</h1>
+    <img src="https://raw.githubusercontent.com/adbayb/coulis/main/assets/logo.svg" alt="" width="144" height="144" />
+    <h1>Coulis</h1>
     <strong>Blazing fast and tiny atomic CSS-in-JS runtime, with no build setup</strong>
+	<p><a href="https://adbayb.github.io/coulis/">Website</a></p>
 	<p><img src="https://deno.bundlejs.com/?q=coulis&badge" alt="Package size" /></p>
 </div>
 <br>

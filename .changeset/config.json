@@ -3,7 +3,7 @@
 	"access": "public",
 	"baseBranch": "main",
 	"changelog": ["@changesets/changelog-github", { "repo": "adbayb/coulis" }],
-	"ignore": ["@coulis/example-*", "@coulis/benchmark"],
+	"ignore": ["@coulis/example-*", "@coulis/benchmark", "@coulis/website"],
 	"privatePackages": true,
 	"snapshot": {
 		"prereleaseTemplate": "{tag}.{timestamp}.{commit-short}",

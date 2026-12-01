@@ -23,11 +23,7 @@
 
 ## 🤔 Motivation
 
-With the emergence of design systems, style reusability is key. Atomic CSS is a CSS approach that considers each class name as a single CSS rule: the more the same rule is used across different components, the more the atomic rule is reused and the more the CSS filesize is reduced in contrast to other non-atomic approaches. You can find a great talk about this approach [here](https://www.youtube.com/watch?v=tFFn39lLO-U).
-
-In parallel, CSS-in-JS libraries enable (but not only) huge developer experience improvements by integrating transparently into the JavaScript ecosystem and letting a developer share/consume CSS-in-JS dependencies without extra specific CSS bundle steps.
-
-Coulis leverages these two approaches to create a great developer experience while maximizing the reusability of your styles.
+Design systems make style reuse key. Atomic CSS turns each property and value pair into one rule shared by every component, so the CSS grows with the design, not with the number of components (see [this talk](https://www.youtube.com/watch?v=tFFn39lLO-U)). CSS-in-JS keeps styles next to the code that uses them, shareable as plain JavaScript dependencies. Coulis combines both, without the build setup that usually comes with atomic CSS-in-JS.
 
 <br>
 
@@ -160,27 +156,21 @@ export const App = () => {
 
 ### Understanding Coulis
 
-#### What makes Coulis fast while preserving a great developer experience (no build setup)?
+#### What makes Coulis fast without a build setup?
 
 Build-time CSS-in-JS libraries are fast because a compiler turns styles into static class names, at the cost of a build setup. Runtime libraries need no setup, but usually serialize and hash styles on each render. Coulis keeps the runtime, and makes its hot path cheap:
 
 - **Work done once per value**: each property, state, and value pair resolves to a class name cached in a map. A repeated value costs two lookups (its property, then its value): no serialization, hashing, or rule insertion. The `base` state skips the state lookup.
 - **A contract prepared upfront**: state templates are compiled when the instance is created, and each property's CSS name and unit are resolved once, on first use.
 - **Atomic rules**: a rule is created on the first use of its property and value pair, then shared by every component (see [why declare a contract](#why-declare-a-contract)).
-- **Cheap insertion in the browser**: a new rule is inserted alone and synchronously (`insertRule` for atomic rules, appended text for global ones), without rewriting the style sheet.
+- **Cheap insertion in the browser**: a new rule is inserted alone and synchronously (`insertRule` for atomic rules, appended text for global ones), without rewriting the style sheet. Styles apply as soon as `createStyles` returns, so layout reads made right after (e.g. in React layout effects) see the styled layout.
 - **Hydration without double work**: style sheets rendered on a server list their class names, so the browser skips the rules the page already has.
 - **Cached extraction on the server**: serialized style sheets are reused until a rule is added or removed, and `getCriticalStyleSheets` reuses the class names found in the last HTML when it is rendered again.
 - **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [optimize rendering time with styles created once](#optimize-rendering-time-with-styles-created-once)).
 
-The developer experience comes from what is not needed:
-
-- **No build setup**: styles are plain function calls, so there is no compiler, bundler plugin, or CSS extraction step, and they work the same in any bundler, test runner, or server.
-- **No framework coupling**: the web entry point returns class names and imports no framework, and React Native has [its own entry point](#how-to-use-coulis-with-react-native) over the same contract.
-- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) that keep creating rules.
+None of it needs a build step: styles are plain function calls, so they work the same in any bundler, test runner, or server. The [contract](#why-declare-a-contract) types every style, and a development warning reports [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) that keep creating rules.
 
 See the [benchmarks](#-benchmarks) for the resulting figures.
-
-### Defining styles
 
 #### Why declare a contract?
 
@@ -189,11 +179,12 @@ Every style goes through the contract given to `createCoulis`: the properties it
 - **A bounded number of rules**: rules are created per property and value pair, so their number follows the values the contract allows, not the number of components, renders, or requests. A property bound to theme tokens (e.g. `padding: theme.spacings`) creates at most one rule per token, reused by every component.
 - **Styles safe to share across requests**: a server instance keeps its rules for every request (see [why rules are shared](#why-are-rules-shared-across-server-requests)). Values constrained by the contract keep that shared set known in advance: a request can only create rules any other request could have created.
 - **A small, scoped API surface**: the contract is the only configuration, declared once per instance. Styles, global styles, and keyframes read it, so there is no theming provider, styled component factory, or per-component setup, and the instance only exposes what the contract declares.
-- **Type safety**: properties, values, shorthands, and states are typed from the contract, so TypeScript autocompletes tokens and rejects a property, value, or state it does not declare.
-- **Design consistency**: values bound to tokens or lists keep styles within the design system: a value outside it fails type checking instead of shipping.
+- **Type safety and design consistency**: properties, values, shorthands, and states are typed from the contract, so TypeScript autocompletes tokens and rejects anything outside the design system before it ships.
 - **One contract per platform**: the web and React Native entry points share the same contract, so components set the same styles on both.
 
 Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [optimize style sheet size](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime)).
+
+### Defining styles
 
 #### How to add vendor prefixes?
 
@@ -258,7 +249,7 @@ const Root = ({ children, theme }: PropsWithChildren<{ theme: "dark" | "light" }
 
 #### Optimize style sheet size with custom properties for values computed at runtime
 
-A rule is kept for the instance lifetime, and shared by every request on a server: this is what makes repeated styles cheap. It only holds for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, and these rules are never released:
+Rules are kept for the instance lifetime and [shared across server requests](#why-are-rules-shared-across-server-requests), which only stays cheap for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, never released:
 
 - **Memory**: they accumulate for as long as the server runs, and in the style sheets of a document for as long as the page stays open.
 - **Response size**: `getStyleSheets` sends them to every page.
@@ -279,7 +270,7 @@ const Item = ({ x }: { x: number }) => {
 };
 ```
 
-The same goes for global styles and keyframes: keep them the same for every render, and select what changes at runtime with an attribute (e.g. `[data-theme="dark"]`) or set it with a custom property. Global rules apply to every page, so on a server, one set for a request would also style the pages of the others.
+The same goes for global styles and keyframes: keep them the same for every render (see [how to switch global styles with an attribute](#how-to-update-or-remove-global-styles)).
 
 Since nothing fails when this is missed (the page looks right, the rules only pile up), Coulis checks it for you: in development, a warning is logged once a property (or the global styles and keyframes) reaches 100 distinct rules, far above what styles written in the code create. Nothing is checked in production, and the check is removed from production bundles.
 
@@ -386,8 +377,6 @@ useServerInsertedHTML(() => {
 });
 ```
 
-In the browser, rules are inserted synchronously: styles apply as soon as `createStyles` returns, so layout reads made right after (for example, in React layout effects) see the styled layout.
-
 For more server-side integration recipes, the following examples can be checked:
 
 - **React**
@@ -401,7 +390,7 @@ For more server-side integration recipes, the following examples can be checked:
 
 An instance keeps every rule it creates and shares them across requests, instead of scoping them per request. It is what makes a server render fast (a style already seen costs a lookup), and it is safe as long as styles are written in the code:
 
-- **Bounded**: atomic rules are deduplicated and their values constrained by the [contract](#why-declare-a-contract), so their number follows the styles of the application, not its traffic.
+- **Bounded**: their number follows the values the [contract](#why-declare-a-contract) allows, not the traffic.
 - **Harmless**: an atomic rule only applies to the elements carrying its class name, so a rule created for another page changes nothing in the current one.
 - **Small responses**: `getCriticalStyleSheets` only keeps the atomic rules of the given HTML, whatever the other requests created. `getStyleSheets` sends the rules created so far, as a style sheet built ahead of time would: bounded too, as long as [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) do not create rules.
 

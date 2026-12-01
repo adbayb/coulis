@@ -26,17 +26,17 @@ const QUICK_LINKS = [
 
 const GUIDES = [
 	{
-		label: "Server-side rendering",
+		label: "Rendering on the server",
 		description: "Inline the critical styles of a rendered HTML, including with streaming.",
-		href: `${REPOSITORY_URL}/tree/main/coulis#how-to-implement-server-side-rendering`,
+		href: `${REPOSITORY_URL}/tree/main/coulis#rendering-on-the-server`,
 	},
 	{
-		label: "React Native",
+		label: "Rendering on React Native",
 		description: "Share the same contract through the dedicated React Native entry point.",
-		href: `${REPOSITORY_URL}/tree/main/coulis#how-to-use-coulis-with-react-native`,
+		href: `${REPOSITORY_URL}/tree/main/coulis#rendering-on-react-native`,
 	},
 	{
-		label: "Performance tips",
+		label: "Optimizing performance",
 		description: "Keep the style sheet small and create styles once, out of renders.",
 		href: `${REPOSITORY_URL}/tree/main/coulis#optimizing-performance`,
 	},

@@ -1,5 +1,17 @@
 # Change Log
 
+## 0.25.0
+
+### Minor Changes
+
+- [#100](https://github.com/adbayb/coulis/pull/100) [`cf7c0dc`](https://github.com/adbayb/coulis/commit/cf7c0dccf8de3668cdac0fad9506e16f877c3774) Thanks [@adbayb](https://github.com/adbayb)! - Warn in development when rules keep being created from values computed at runtime.
+
+    A rule is kept for the instance lifetime, so a value computed at runtime (a position, a size taken from data, per-request global styles) adds a rule for each new value: they accumulate in the memory of a server and in the style sheets of a document. A warning is now logged once a property (or the global styles) reaches 100 distinct rules, with the way to create a single rule instead (a custom property). Nothing is checked in production.
+
+### Patch Changes
+
+- [#103](https://github.com/adbayb/coulis/pull/103) [`cd2f693`](https://github.com/adbayb/coulis/commit/cd2f693b568f33ebf9b1f0aaef28c43e15a8ff22) Thanks [@adbayb](https://github.com/adbayb)! - Add the official Coulis logo to the README, with a link to the new website.
+
 ## 0.24.1
 
 ### Patch Changes

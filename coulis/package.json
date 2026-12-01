@@ -1,6 +1,6 @@
 {
 	"name": "coulis",
-	"version": "0.24.1",
+	"version": "0.25.0",
 	"description": "Yet another atomic CSS-in-JS library",
 	"keywords": [
 		"atomic",

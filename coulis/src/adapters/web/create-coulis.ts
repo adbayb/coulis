@@ -162,7 +162,7 @@ export const createCoulis: CreateCoulis<{
 
 				// Nested conditions: once `process.env.NODE_ENV` is replaced, minifiers remove them entirely (merged, the `process` check stays).
 				if (typeof process !== "undefined") {
-					// oxlint-disable-next-line unicorn/no-lonely-if -- Merged with the parent condition, `typeof process` would stay in production bundles (+10 B gzip).
+					// oxlint-disable-next-line unicorn/no-lonely-if -- Separate conditions so that tree shaking can remove the dead code statically once `process.env.NODE_ENV` is replaced (merged, `typeof process` would stay).
 					if (
 						process.env.NODE_ENV !== "production" &&
 						classNameByValue.size === MAX_EXPECTED_RULES
@@ -201,7 +201,7 @@ export const createCoulis: CreateCoulis<{
 
 			// Nested conditions: see `getAtomicClassName`.
 			if (typeof process !== "undefined") {
-				// oxlint-disable-next-line unicorn/no-lonely-if -- Merged with the parent condition, `typeof process` would stay in production bundles (+10 B gzip).
+				// oxlint-disable-next-line unicorn/no-lonely-if -- Separate conditions so that tree shaking can remove the dead code statically once `process.env.NODE_ENV` is replaced (merged, `typeof process` would stay).
 				if (
 					process.env.NODE_ENV !== "production" &&
 					globalClassNameByInput.size === MAX_EXPECTED_RULES

@@ -12,6 +12,7 @@ import {
 	Stack,
 	Steps,
 } from "@adbayb/design-system";
+import type { PageConfig } from "next";
 import Head from "next/head";
 
 const REPOSITORY_URL = "https://github.com/adbayb/coulis";
@@ -23,11 +24,38 @@ const QUICK_LINKS = [
 	{ label: "Changelog", href: `${REPOSITORY_URL}/releases`, icon: "sparkle" },
 ] as const;
 
+const GUIDES = [
+	{
+		label: "Rendering on the server",
+		description: "Inline the critical styles of a rendered HTML, including with streaming.",
+		href: `${REPOSITORY_URL}/tree/main/coulis#rendering-on-the-server`,
+	},
+	{
+		label: "Rendering on React Native",
+		description: "Share the same contract through the dedicated React Native entry point.",
+		href: `${REPOSITORY_URL}/tree/main/coulis#rendering-on-react-native`,
+	},
+	{
+		label: "Optimizing performance",
+		description: "Keep the style sheet small and create styles once, out of renders.",
+		href: `${REPOSITORY_URL}/tree/main/coulis#optimizing-performance`,
+	},
+] as const;
+
+const INDEPENDENT_BENCHMARK_URL = "https://jantimon.github.io/css-in-js-bench/";
+
 const BENCHMARKS = [
 	{ label: "Browser", comparison: "2.2x faster than Emotion", value: "1,815 ops/s" },
 	{ label: "Server", comparison: "1.9x faster than Emotion", value: "1,130 ops/s" },
 	{ label: "Bundle size", comparison: "Minified + gzip, no dependency", value: "2.61 kB" },
 ] as const;
+
+/* The page is static: ship no React runtime and keep the code block copy buttons working with a tiny script. */
+export const config: Pick<PageConfig, "maxDuration" | "unstable_runtimeJS"> = {
+	unstable_runtimeJS: false,
+};
+
+const COPY_SCRIPT = `document.addEventListener("click",function(e){var b=e.target.closest("figure button");if(!b)return;var c=b.closest("figure").querySelector("pre");if(c&&navigator.clipboard)navigator.clipboard.writeText(c.textContent).catch(function(){})});`;
 
 const USAGE_CODE = `import { createCoulis } from "coulis";
 
@@ -54,6 +82,10 @@ export default function HomePage() {
 		<>
 			<Head>
 				<title>Coulis — Blazing fast and tiny atomic CSS-in-JS</title>
+				<script
+					// oxlint-disable-next-line react/no-danger
+					dangerouslySetInnerHTML={{ __html: COPY_SCRIPT }}
+				/>
 			</Head>
 			<Box
 				display="flex"
@@ -65,35 +97,39 @@ export default function HomePage() {
 					alignItems="center"
 					display="flex"
 					flexWrap="wrap"
-					gap={12}
-					paddingBottom={14}
-					paddingTop={10}
+					gap={{ base: 8, large: 12 }}
+					paddingBottom={{ base: 10, medium: 14 }}
+					paddingTop={{ base: 2, medium: 10 }}
 				>
 					<Box
 						alignItems="center"
 						backgroundColor="backgroundSecondary"
 						borderRadius="3xl"
 						display="flex"
-						height={190}
+						height={{ base: 120, medium: 190 }}
 						justifyContent="center"
-						width={190}
+						width={{ base: 120, medium: 190 }}
 					>
 						<img
 							alt=""
 							height={144}
 							src={`${process.env.BASE_PATH}/logo.svg`}
+							style={{ height: "auto", width: "76%" }}
 							width={144}
 						/>
 					</Box>
 					<Box
 						display="flex"
+						flexBasis={{ base: "100%", medium: 320 }}
 						flexDirection="column"
-						unsafe_style={{ flex: "1 1 320px" }}
+						flexGrow={1}
+						flexShrink={1}
+						minWidth={0}
 					>
 						<Box
 							as="h1"
 							color="foregroundPrimary"
-							fontSize="5xl"
+							fontSize={{ base: "4xl", medium: "5xl" }}
 							fontWeight="extrabold"
 							lineHeight="none"
 							unsafe_style={{ letterSpacing: "-0.055em" }}
@@ -103,7 +139,7 @@ export default function HomePage() {
 						<Box
 							as="p"
 							color="foregroundSecondary"
-							fontSize="2xl"
+							fontSize={{ base: "xl", medium: "2xl" }}
 							fontWeight="medium"
 							lineHeight="tight"
 							marginTop={4}
@@ -150,10 +186,15 @@ export default function HomePage() {
 					</Box>
 					<Box
 						borderColor="borderSecondary"
-						borderLeftStyle="solid"
+						borderLeftStyle={{ base: "none", large: "solid" }}
 						borderLeftWidth={1}
-						paddingLeft={9}
-						unsafe_style={{ flex: "0 0 auto" }}
+						borderTopStyle={{ base: "solid", large: "none" }}
+						borderTopWidth={1}
+						flexBasis={{ base: "100%", large: "auto" }}
+						flexGrow={0}
+						flexShrink={0}
+						paddingLeft={{ base: "none", large: 9 }}
+						paddingTop={{ base: 6, large: "none" }}
 					>
 						<Box
 							as="h2"
@@ -210,8 +251,8 @@ export default function HomePage() {
 							title="Typed contract"
 							icon="check"
 						>
-							Properties, tokens, shorthands, and states are declared once and checked
-							by TypeScript.
+							Properties, tokens, shorthands, and states are declared once, checked by
+							TypeScript, and shared by styles, global styles, and keyframes.
 						</Feature>
 						<Feature
 							title="Everywhere"
@@ -243,6 +284,30 @@ export default function HomePage() {
 							);
 						})}
 					</Grid>
+					<Box
+						alignItems="flex-start"
+						display="flex"
+						flexDirection="column"
+						gap={2}
+						marginTop={8}
+					>
+						<Box
+							as="p"
+							color="foregroundSecondary"
+							fontSize="base"
+							lineHeight="normal"
+						>
+							In an independent comparison of 24 styling approaches, Coulis ranks
+							first for client hydration and cold mount, and second for interaction
+							updates.
+						</Box>
+						<Link
+							href={INDEPENDENT_BENCHMARK_URL}
+							icon="bolt"
+						>
+							See the CSS-in-JS benchmark
+						</Link>
+					</Box>
 				</Section>
 				<Section
 					title="Quick Start"
@@ -286,6 +351,43 @@ export default function HomePage() {
 							code={USAGE_CODE}
 						/>
 					</Box>
+				</Section>
+				<Section
+					title="Guides"
+					description="Go further with server rendering, React Native, and performance."
+					icon="book"
+				>
+					<Grid
+						gap={6}
+						minColumnWidth="14rem"
+					>
+						{GUIDES.map((guide) => {
+							return (
+								<Box
+									key={guide.label}
+									alignItems="flex-start"
+									display="flex"
+									flexDirection="column"
+									gap={2}
+								>
+									<Link
+										href={guide.href}
+										icon="book"
+									>
+										{guide.label}
+									</Link>
+									<Box
+										as="p"
+										color="foregroundSecondary"
+										fontSize="sm"
+										lineHeight="normal"
+									>
+										{guide.description}
+									</Box>
+								</Box>
+							);
+						})}
+					</Grid>
 				</Section>
 			</Box>
 		</>

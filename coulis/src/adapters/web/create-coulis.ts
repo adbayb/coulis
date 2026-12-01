@@ -169,7 +169,6 @@ export const createCoulis: CreateCoulis<{
 					) {
 						warnUnboundedRules(
 							`values of a property (the last one: \`${property.createDeclaration(value)}\`)`,
-							"Set a value that changes at runtime with a custom property: a `var(--name)` style value, and `--name` in the `style` attribute of the element.",
 						);
 					}
 				}
@@ -207,10 +206,7 @@ export const createCoulis: CreateCoulis<{
 					process.env.NODE_ENV !== "production" &&
 					globalClassNameByInput.size === MAX_EXPECTED_RULES
 				) {
-					warnUnboundedRules(
-						"global styles or keyframes",
-						"Keep them the same for every render: select what changes at runtime with an attribute (e.g. `[data-theme=dark]`), or set it with a custom property.",
-					);
+					warnUnboundedRules("global styles or keyframes");
 				}
 			}
 		}
@@ -431,10 +427,9 @@ const MAX_EXPECTED_RULES = 100;
  * style sheets of a document).
  *
  * @param source - What creates the rules.
- * @param advice - How to create a single rule instead.
  */
-const warnUnboundedRules = (source: string, advice: string) => {
+const warnUnboundedRules = (source: string) => {
 	console.warn(
-		`coulis: ${MAX_EXPECTED_RULES} distinct ${source} were created, each one adding a rule kept for the instance lifetime. ${advice} Ignore this warning if these values are written in the code (e.g. a contract accepting more than ${MAX_EXPECTED_RULES} values for a property).`,
+		`coulis: ${MAX_EXPECTED_RULES} distinct ${source} were created, each one adding a rule kept for the instance lifetime. Set a value that changes at runtime with a custom property (a \`var(--name)\` style value, and \`--name\` in the \`style\` attribute of the element), and select one that switches global styles with an attribute (e.g. \`[data-theme=dark]\`). Ignore this warning if these values are written in the code (e.g. a contract accepting more than ${MAX_EXPECTED_RULES} values for a property).`,
 	);
 };

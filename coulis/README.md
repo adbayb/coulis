@@ -170,13 +170,13 @@ Build-time CSS-in-JS libraries are fast because a compiler turns styles into sta
 - **Cheap insertion in the browser**: a new rule is inserted alone and synchronously (`insertRule` for atomic rules, appended text for global ones), without rewriting the style sheet.
 - **Hydration without double work**: style sheets rendered on a server list their class names, so the browser skips the rules the page already has.
 - **Cached extraction on the server**: serialized style sheets are reused until a rule is added or removed, and `getCriticalStyleSheets` reuses the class names found in the last HTML when it is rendered again.
-- **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [how to render faster with styles created once](#how-to-render-faster-with-styles-created-once)).
+- **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [optimize rendering time with styles created once](#optimize-rendering-time-with-styles-created-once)).
 
 The developer experience comes from what is not needed:
 
 - **No build setup**: styles are plain function calls, so there is no compiler, bundler plugin, or CSS extraction step, and they work the same in any bundler, test runner, or server.
 - **No framework coupling**: the web entry point returns class names and imports no framework, and React Native has [its own entry point](#how-to-use-coulis-with-react-native) over the same contract.
-- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#how-to-keep-style-sheets-small-with-values-computed-at-runtime) that keep creating rules.
+- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) that keep creating rules.
 
 See the [benchmarks](#-benchmarks) for the resulting figures.
 
@@ -193,7 +193,7 @@ Every style goes through the contract given to `createCoulis`: the properties it
 - **Design consistency**: values bound to tokens or lists keep styles within the design system: a value outside it fails type checking instead of shipping.
 - **One contract per platform**: the web and React Native entry points share the same contract, so components set the same styles on both.
 
-Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [how to keep style sheets small](#how-to-keep-style-sheets-small-with-values-computed-at-runtime)).
+Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [optimize style sheet size](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime)).
 
 #### How to add vendor prefixes?
 
@@ -256,7 +256,7 @@ const Root = ({ children, theme }: PropsWithChildren<{ theme: "dark" | "light" }
 
 ### How to optimize performance?
 
-#### How to keep style sheets small with values computed at runtime?
+#### Optimize style sheet size with custom properties for values computed at runtime
 
 A rule is kept for the instance lifetime, and shared by every request on a server: this is what makes repeated styles cheap. It only holds for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, and these rules are never released:
 
@@ -283,7 +283,7 @@ The same goes for global styles and keyframes: keep them the same for every rend
 
 Since nothing fails when this is missed (the page looks right, the rules only pile up), Coulis checks it for you: in development, a warning is logged once a property (or the global styles and keyframes) reaches 100 distinct rules, far above what styles written in the code create. Nothing is checked in production, and the check is removed from production bundles.
 
-#### How to render faster with styles created once?
+#### Optimize rendering time with styles created once
 
 `createStyles` can be called during render: class names are cached, so a repeated value only costs cache lookups (its property, then its value) instead of creating a rule. This cost still grows with the number of values and of rendered elements. For styles that do not depend on props or state, call `createStyles` in the module scope: the class names are created once, when the module is evaluated, and a render only reads a string.
 
@@ -403,7 +403,7 @@ An instance keeps every rule it creates and shares them across requests, instead
 
 - **Bounded**: atomic rules are deduplicated and their values constrained by the [contract](#why-declare-a-contract), so their number follows the styles of the application, not its traffic.
 - **Harmless**: an atomic rule only applies to the elements carrying its class name, so a rule created for another page changes nothing in the current one.
-- **Small responses**: `getCriticalStyleSheets` only keeps the atomic rules of the given HTML, whatever the other requests created. `getStyleSheets` sends the rules created so far, as a style sheet built ahead of time would: bounded too, as long as [values computed at runtime](#how-to-keep-style-sheets-small-with-values-computed-at-runtime) do not create rules.
+- **Small responses**: `getCriticalStyleSheets` only keeps the atomic rules of the given HTML, whatever the other requests created. `getStyleSheets` sends the rules created so far, as a style sheet built ahead of time would: bounded too, as long as [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) do not create rules.
 
 Scoping rules per request would not be safe: styles created in the module scope, or by a module loaded lazily during a request, exist once per instance, so a request starting from an empty scope would miss them without any error.
 

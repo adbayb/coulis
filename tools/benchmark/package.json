@@ -46,7 +46,7 @@
 		"coulis": "workspace:*",
 		"goober": "2.1.19",
 		"playwright": "1.65.1",
-		"quickbundle": "3.2.2",
+		"quickbundle": "3.2.3",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"styled-components": "6.7.0",

@@ -43,7 +43,7 @@ jobs:
                   pnpm release:snapshot
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    website:
+    deploy:
         timeout-minutes: 5
         needs: integrate
         runs-on: ubuntu-latest

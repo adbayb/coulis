@@ -43,6 +43,69 @@ describe("createCoulis (web adapter)", () => {
 		});
 	});
 
+	test("should warn once when a property keeps receiving new values", () => {
+		const warn = vi.spyOn(console, "warn").mockReturnValue(undefined);
+
+		const { createStyles } = createCoulis({
+			properties() {
+				return { height: true, width: true };
+			},
+		});
+
+		for (let value = 0; value < 99; value++) {
+			createStyles({ height: 1, width: value });
+		}
+
+		expect(warn).not.toHaveBeenCalled();
+
+		for (let value = 99; value < 150; value++) {
+			createStyles({ height: 1, width: value });
+		}
+
+		expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("`width:99px;`"));
+		warn.mockRestore();
+	});
+
+	test("should warn when global styles keep receiving new inputs", () => {
+		const warn = vi.spyOn(console, "warn").mockReturnValue(undefined);
+
+		const { setGlobalStyles } = createCoulis({
+			properties() {
+				return { width: true };
+			},
+		});
+
+		for (let value = 0; value < 100; value++) {
+			setGlobalStyles({ body: { width: value } });
+		}
+
+		expect(warn).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining("global styles or keyframes"),
+		);
+
+		warn.mockRestore();
+	});
+
+	test("should not warn in production", () => {
+		vi.stubEnv("NODE_ENV", "production");
+
+		const warn = vi.spyOn(console, "warn").mockReturnValue(undefined);
+
+		const { createStyles } = createCoulis({
+			properties() {
+				return { width: true };
+			},
+		});
+
+		for (let value = 0; value < 150; value++) {
+			createStyles({ width: value });
+		}
+
+		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
+		vi.unstubAllEnvs();
+	});
+
 	test("should not reuse class names for ambiguous state and declaration pairs", () => {
 		const { createStyles, getStyleSheets } = createCoulis({
 			properties() {

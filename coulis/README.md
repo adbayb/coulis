@@ -23,7 +23,11 @@
 
 ## 🤔 Motivation
 
-Design systems make style reuse key. Atomic CSS turns each property and value pair into one rule shared by every component, so the CSS grows with the design, not with the number of components (see [this talk](https://www.youtube.com/watch?v=tFFn39lLO-U)). CSS-in-JS keeps styles next to the code that uses them, shareable as plain JavaScript dependencies. Coulis combines both, without the build setup that usually comes with atomic CSS-in-JS.
+With the emergence of design systems, style reusability is key. Atomic CSS is a CSS approach that considers each class name as a single CSS rule: the more the same rule is used across different components, the more the atomic rule is reused and the more the CSS filesize is reduced in contrast to other non-atomic approaches. You can find a great talk about this approach [here](https://www.youtube.com/watch?v=tFFn39lLO-U).
+
+In parallel, CSS-in-JS libraries enable (but not only) huge developer experience improvements by integrating transparently into the JavaScript ecosystem and letting a developer share/consume CSS-in-JS dependencies without extra specific CSS bundle steps.
+
+Coulis leverages these two approaches to create a great developer experience while maximizing the reusability of your styles.
 
 <br>
 
@@ -189,8 +193,6 @@ Every style goes through the contract given to `createCoulis`: the properties it
 
 Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [optimize style sheet size](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime)).
 
-### Defining styles
-
 #### How does Coulis order conflicting rules?
 
 Every atomic rule has the same specificity (a single class), so when two rules set the same property, the one inserted last wins. Coulis decides that order for the common conflicts, by inserting each rule into one of five style sheets, rendered in this order:
@@ -216,6 +218,8 @@ Within a style sheet, rules keep their creation order, which can differ between 
 
 - **Two states that can match at once** with the same specificity (e.g. `:hover` and `:focus`): make the intended one win in the state itself (e.g. `coulis[selector]:focus:focus{coulis[declaration]}`).
 - **The same property set by separate calls**: class names from separate calls are not merged, so set each property in a single call.
+
+### Defining styles
 
 #### How to add vendor prefixes?
 

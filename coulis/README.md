@@ -156,7 +156,7 @@ export const App = () => {
 
 ### Understanding Coulis
 
-#### What makes Coulis fast without a build setup?
+#### What makes Coulis fast while preserving a great developer experience (no build setup)?
 
 Build-time CSS-in-JS libraries are fast because a compiler turns styles into static class names, at the cost of a build setup. Runtime libraries need no setup, but usually serialize and hash styles on each render. Coulis keeps the runtime, and makes its hot path cheap:
 
@@ -168,7 +168,12 @@ Build-time CSS-in-JS libraries are fast because a compiler turns styles into sta
 - **Cached extraction on the server**: serialized style sheets are reused until a rule is added or removed, and `getCriticalStyleSheets` reuses the class names found in the last HTML when it is rendered again.
 - **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [optimize rendering time with styles created once](#optimize-rendering-time-with-styles-created-once)).
 
-None of it needs a build step: styles are plain function calls, so they work the same in any bundler, test runner, or server. The [contract](#why-declare-a-contract) types every style, and a development warning reports [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) that keep creating rules.
+The developer experience comes from what is not needed:
+
+- **No build setup**: styles are plain function calls, so there is no compiler, bundler plugin, or CSS extraction step, and they work the same in any bundler, test runner, or server.
+- **No framework coupling**: the web entry point returns class names and imports no framework, and React Native has [its own entry point](#how-to-use-coulis-with-react-native) over the same contract.
+- **No ordering to manage**: conflicting rules are [ordered by Coulis](#how-does-coulis-order-conflicting-rules), whatever the order of class names or calls.
+- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) that keep creating rules.
 
 See the [benchmarks](#-benchmarks) for the resulting figures.
 
@@ -177,7 +182,7 @@ See the [benchmarks](#-benchmarks) for the resulting figures.
 Every style goes through the contract given to `createCoulis`: the properties it accepts, the values each one takes (theme tokens, a list of values, a function, or any value with `true`), and the states (pseudo-classes, media queries, ...). It is a deliberate constraint:
 
 - **A bounded number of rules**: rules are created per property and value pair, so their number follows the values the contract allows, not the number of components, renders, or requests. A property bound to theme tokens (e.g. `padding: theme.spacings`) creates at most one rule per token, reused by every component.
-- **Styles safe to share across requests**: a server instance keeps its rules for every request (see [why rules are shared](#why-are-rules-shared-across-server-requests)). Values constrained by the contract keep that shared set known in advance: a request can only create rules any other request could have created.
+- **Styles safe to share across requests**: a server instance keeps its rules for every request (see [why rules are shared](#why-are-rules-shared-across-server-requests-by-design)). Values constrained by the contract keep that shared set known in advance: a request can only create rules any other request could have created.
 - **A small, scoped API surface**: the contract is the only configuration, declared once per instance. Styles, global styles, and keyframes read it, so there is no theming provider, styled component factory, or per-component setup, and the instance only exposes what the contract declares.
 - **Type safety and design consistency**: properties, values, shorthands, and states are typed from the contract, so TypeScript autocompletes tokens and rejects anything outside the design system before it ships.
 - **One contract per platform**: the web and React Native entry points share the same contract, so components set the same styles on both.
@@ -185,6 +190,32 @@ Every style goes through the contract given to `createCoulis`: the properties it
 Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [optimize style sheet size](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime)).
 
 ### Defining styles
+
+#### How does Coulis order conflicting rules?
+
+Every atomic rule has the same specificity (a single class), so when two rules set the same property, the one inserted last wins. Coulis decides that order for the common conflicts, by inserting each rule into one of five style sheets, rendered in this order:
+
+| Style sheet   | Rules                                                        | Effect                                         |
+| ------------- | ------------------------------------------------------------ | ---------------------------------------------- |
+| `global`      | Global styles, keyframes, and theme custom properties        | Any class overrides them                       |
+| `shorthand`   | CSS shorthand properties (e.g. `margin`, `border`)           | Longhands override them                        |
+| `longhand`    | Every other property                                         | They override shorthands                       |
+| `atShorthand` | CSS shorthand properties in a state starting with an at-rule | They override base values (e.g. a media query) |
+| `atLonghand`  | Every other property in a state starting with an at-rule     | They override everything above                 |
+
+So the result does not depend on the order of class names or of calls:
+
+```tsx
+createStyles({ margin: 0, marginLeft: 8 }); // `margin-left: 8px` wins over `margin: 0`.
+createStyles({ padding: { base: 1, medium: 2 } }); // With a `medium` media query state, it wins when it matches.
+```
+
+A custom shorthand mixing CSS shorthands and longhands goes with the shorthands, so it never overrides a longhand set by another class name.
+
+Within a style sheet, rules keep their creation order, which can differ between server instances (it depends on the pages rendered before). Two cases are left to you:
+
+- **Two states that can match at once** with the same specificity (e.g. `:hover` and `:focus`): make the intended one win in the state itself (e.g. `coulis[selector]:focus:focus{coulis[declaration]}`).
+- **The same property set by separate calls**: class names from separate calls are not merged, so set each property in a single call.
 
 #### How to add vendor prefixes?
 
@@ -249,7 +280,7 @@ const Root = ({ children, theme }: PropsWithChildren<{ theme: "dark" | "light" }
 
 #### Optimize style sheet size with custom properties for values computed at runtime
 
-Rules are kept for the instance lifetime and [shared across server requests](#why-are-rules-shared-across-server-requests), which only stays cheap for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, never released:
+Rules are kept for the instance lifetime and [shared across server requests](#why-are-rules-shared-across-server-requests-by-design), which only stays cheap for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, never released:
 
 - **Memory**: they accumulate for as long as the server runs, and in the style sheets of a document for as long as the page stays open.
 - **Response size**: `getStyleSheets` sends them to every page.
@@ -324,8 +355,6 @@ A value only known during render keeps its own call, next to the class names cre
 <li className={`${itemClassName} ${createStyles({ color })}`}>{item}</li>
 ```
 
-Set each property in a single call: class names from separate calls are not merged, so two rules setting the same property apply in the order they were created, whatever the order of the class names.
-
 Rules created in the module scope are part of the instance like any other: `getCriticalStyleSheets(html)` returns them for the pages using their class names.
 
 ### Rendering on the server
@@ -386,9 +415,9 @@ For more server-side integration recipes, the following examples can be checked:
 - **Other frameworks** (Angular, Vue, ...)
     - Welcome to any contribution.
 
-#### Why are rules shared across server requests?
+#### Why are rules shared across server requests by design?
 
-An instance keeps every rule it creates and shares them across requests, instead of scoping them per request. It is what makes a server render fast (a style already seen costs a lookup), and it is safe as long as styles are written in the code:
+By design, an instance keeps every rule it creates and shares them across requests, instead of scoping them per request. It is what makes a server render fast (a style already seen costs a lookup), and it is safe as long as styles are written in the code:
 
 - **Bounded**: their number follows the values the [contract](#why-declare-a-contract) allows, not the traffic.
 - **Harmless**: an atomic rule only applies to the elements carrying its class name, so a rule created for another page changes nothing in the current one.
@@ -396,7 +425,7 @@ An instance keeps every rule it creates and shares them across requests, instead
 
 Scoping rules per request would not be safe: styles created in the module scope, or by a module loaded lazily during a request, exist once per instance, so a request starting from an empty scope would miss them without any error.
 
-Rules are kept in their creation order, which depends on the pages rendered before. When two states of a same property can match at once with the same specificity (e.g. `:hover` and `:focus`), make the intended one win in the state itself (e.g. `coulis[selector]:focus:focus{coulis[declaration]}`) instead of relying on that order.
+Rules are kept in their creation order, which depends on the pages rendered before: see [how Coulis orders conflicting rules](#how-does-coulis-order-conflicting-rules) for the cases where it matters.
 
 ### Rendering on React Native
 

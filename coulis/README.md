@@ -229,7 +229,11 @@ It suits global styles that exist only while something is rendered:
 ```tsx
 const Modal = ({ children }: PropsWithChildren) => {
 	useInsertionEffect(() => {
-		return setGlobalStyles({ body: { overflow: "hidden" } }); // Removed when the last open modal closes.
+		const removeGlobalStyles = setGlobalStyles({ body: { overflow: "hidden" } });
+
+		return () => {
+			removeGlobalStyles(); // The rule is removed once the last open modal has called it.
+		};
 	}, []);
 
 	return <div role="dialog">{children}</div>;

@@ -170,13 +170,13 @@ Build-time CSS-in-JS libraries are fast because a compiler turns styles into sta
 - **Cheap insertion in the browser**: a new rule is inserted alone and synchronously (`insertRule` for atomic rules, appended text for global ones), without rewriting the style sheet.
 - **Hydration without double work**: style sheets rendered on a server list their class names, so the browser skips the rules the page already has.
 - **Cached extraction on the server**: serialized style sheets are reused until a rule is added or removed, and `getCriticalStyleSheets` reuses the class names found in the last HTML when it is rendered again.
-- **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [why create static styles in the module scope](#why-create-static-styles-in-the-module-scope)).
+- **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [how to render faster with styles created once](#how-to-render-faster-with-styles-created-once)).
 
 The developer experience comes from what is not needed:
 
 - **No build setup**: styles are plain function calls, so there is no compiler, bundler plugin, or CSS extraction step, and they work the same in any bundler, test runner, or server.
 - **No framework coupling**: the web entry point returns class names and imports no framework, and React Native has [its own entry point](#how-to-use-coulis-with-react-native) over the same contract.
-- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#why-set-values-computed-at-runtime-with-custom-properties) that keep creating rules.
+- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#how-to-keep-style-sheets-small-with-values-computed-at-runtime) that keep creating rules.
 
 See the [benchmarks](#-benchmarks) for the resulting figures.
 
@@ -193,9 +193,54 @@ Every style goes through the contract given to `createCoulis`: the properties it
 - **Design consistency**: values bound to tokens or lists keep styles within the design system: a value outside it fails type checking instead of shipping.
 - **One contract per platform**: the web and React Native entry points share the same contract, so components set the same styles on both.
 
-Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [the next section](#why-set-values-computed-at-runtime-with-custom-properties)).
+Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [how to keep style sheets small](#how-to-keep-style-sheets-small-with-values-computed-at-runtime)).
 
-#### Why set values computed at runtime with custom properties?
+#### How to add vendor prefixes?
+
+Coulis outputs only the declarations you write: it ships no list of prefixes to apply automatically. It is deliberate:
+
+- **Bundle size**: a prefix list (and the browser data behind it) would grow the runtime for every application, whatever its targets.
+- **Your targets, not a guess**: which prefixes are still needed depends on the browsers an application supports, which only the application knows. A built-in list would either miss some or add dead ones.
+- **Explicit in the contract**: a prefixed property is declared like any other, so the contract shows exactly which prefixes are output, and removing one when a browser is dropped is a one-line change.
+
+Declare the prefixed properties and expand them with a shorthand of the same name (a shorthand creates one class name holding all its declarations):
+
+```ts
+const { createStyles } = createCoulis({
+	properties() {
+		return { userSelect: true, WebkitUserSelect: true };
+	},
+	shorthands: {
+		userSelect: ["WebkitUserSelect", "userSelect"], // `userSelect: "none"` outputs `.c1{-webkit-user-select:none;user-select:none;}`
+	},
+});
+```
+
+#### How to update or remove global styles?
+
+`setGlobalStyles` returns a function that removes the rules. Calls with the same input are reference counted: rules are removed once every caller has removed them, so two components setting the same global styles do not remove them from each other.
+
+It suits global styles that exist only while something is rendered:
+
+- **A component's side effect on the page**: a modal locking the page scroll while it is open.
+- **A part of the application that unmounts**: the global styles of a route, a lazily loaded feature, or a micro-frontend, removed when it leaves the page.
+- **Styles depending on a value that cannot be selected with an attribute**: theme-dependent rules set by nested providers, when no element can carry a `data-theme` attribute for them.
+
+```tsx
+const Modal = ({ children }: PropsWithChildren) => {
+	useInsertionEffect(() => {
+		return setGlobalStyles({ body: { overflow: "hidden" } }); // Removed when the last open modal closes.
+	}, []);
+
+	return <div role="dialog">{children}</div>;
+};
+```
+
+Global styles that only switch between a few known values (a theme, a color scheme, a direction) do not need it: set them once, each one selected with an attribute (e.g. `[data-theme="dark"] body{...}`), and change the attribute. They stay the same for every render, keep their order, and work the same on a server, where removing a rule does not isolate a request: concurrent renders share the instance and see each other's global rules until they are removed.
+
+### How to optimize performance?
+
+#### How to keep style sheets small with values computed at runtime?
 
 A rule is kept for the instance lifetime, and shared by every request on a server: this is what makes repeated styles cheap. It only holds for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, and these rules are never released:
 
@@ -222,7 +267,7 @@ The same goes for global styles and keyframes: keep them the same for every rend
 
 Since nothing fails when this is missed (the page looks right, the rules only pile up), Coulis checks it for you: in development, a warning is logged once a property (or the global styles and keyframes) reaches 100 distinct rules, far above what styles written in the code create. Nothing is checked in production, and the check is removed from production bundles.
 
-#### Why create static styles in the module scope?
+#### How to render faster with styles created once?
 
 `createStyles` can be called during render: class names are cached, so a repeated value only costs cache lookups (its property, then its value) instead of creating a rule. This cost still grows with the number of values and of rendered elements. For styles that do not depend on props or state, call `createStyles` in the module scope: the class names are created once, when the module is evaluated, and a render only reads a string.
 
@@ -275,49 +320,6 @@ A value only known during render keeps its own call, next to the class names cre
 Set each property in a single call: class names from separate calls are not merged, so two rules setting the same property apply in the order they were created, whatever the order of the class names.
 
 Rules created in the module scope are part of the instance like any other: `getCriticalStyleSheets(html)` returns them for the pages using their class names.
-
-#### How to add vendor prefixes?
-
-Coulis outputs only the declarations you write: it ships no list of prefixes to apply automatically. It is deliberate:
-
-- **Bundle size**: a prefix list (and the browser data behind it) would grow the runtime for every application, whatever its targets.
-- **Your targets, not a guess**: which prefixes are still needed depends on the browsers an application supports, which only the application knows. A built-in list would either miss some or add dead ones.
-- **Explicit in the contract**: a prefixed property is declared like any other, so the contract shows exactly which prefixes are output, and removing one when a browser is dropped is a one-line change.
-
-Declare the prefixed properties and expand them with a shorthand of the same name (a shorthand creates one class name holding all its declarations):
-
-```ts
-const { createStyles } = createCoulis({
-	properties() {
-		return { userSelect: true, WebkitUserSelect: true };
-	},
-	shorthands: {
-		userSelect: ["WebkitUserSelect", "userSelect"], // `userSelect: "none"` outputs `.c1{-webkit-user-select:none;user-select:none;}`
-	},
-});
-```
-
-#### How to update or remove global styles?
-
-`setGlobalStyles` returns a function that removes the rules. Calls with the same input are reference counted: rules are removed once every caller has removed them, so two components setting the same global styles do not remove them from each other.
-
-It suits global styles that exist only while something is rendered:
-
-- **A component's side effect on the page**: a modal locking the page scroll while it is open.
-- **A part of the application that unmounts**: the global styles of a route, a lazily loaded feature, or a micro-frontend, removed when it leaves the page.
-- **Styles depending on a value that cannot be selected with an attribute**: theme-dependent rules set by nested providers, when no element can carry a `data-theme` attribute for them.
-
-```tsx
-const Modal = ({ children }: PropsWithChildren) => {
-	useInsertionEffect(() => {
-		return setGlobalStyles({ body: { overflow: "hidden" } }); // Removed when the last open modal closes.
-	}, []);
-
-	return <div role="dialog">{children}</div>;
-};
-```
-
-Global styles that only switch between a few known values (a theme, a color scheme, a direction) do not need it: set them once, each one selected with an attribute (e.g. `[data-theme="dark"] body{...}`), and change the attribute. They stay the same for every render, keep their order, and work the same on a server, where removing a rule does not isolate a request: concurrent renders share the instance and see each other's global rules until they are removed.
 
 ### Rendering on the server
 
@@ -385,7 +387,7 @@ An instance keeps every rule it creates and shares them across requests, instead
 
 - **Bounded**: atomic rules are deduplicated and their values constrained by the [contract](#why-declare-a-contract), so their number follows the styles of the application, not its traffic.
 - **Harmless**: an atomic rule only applies to the elements carrying its class name, so a rule created for another page changes nothing in the current one.
-- **Small responses**: `getCriticalStyleSheets` only keeps the atomic rules of the given HTML, whatever the other requests created. `getStyleSheets` sends the rules created so far, as a style sheet built ahead of time would: bounded too, as long as [values computed at runtime](#why-set-values-computed-at-runtime-with-custom-properties) do not create rules.
+- **Small responses**: `getCriticalStyleSheets` only keeps the atomic rules of the given HTML, whatever the other requests created. `getStyleSheets` sends the rules created so far, as a style sheet built ahead of time would: bounded too, as long as [values computed at runtime](#how-to-keep-style-sheets-small-with-values-computed-at-runtime) do not create rules.
 
 Scoping rules per request would not be safe: styles created in the module scope, or by a module loaded lazily during a request, exist once per instance, so a request starting from an empty scope would miss them without any error.
 

@@ -290,7 +290,7 @@ const Root = ({ children, theme }: PropsWithChildren<{ theme: "dark" | "light" }
 };
 ```
 
-### How to optimize performance?
+### Optimizing performance
 
 #### Optimize style sheet size with custom properties for values computed at runtime
 

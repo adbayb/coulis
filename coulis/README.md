@@ -254,9 +254,15 @@ Set each property in a single call: class names from separate calls are not merg
 
 Rules created in the module scope are part of the instance like any other: `getCriticalStyleSheets(html)` returns them for the pages using their class names.
 
-#### Why are vendor prefixes declared in the contract?
+#### How to add vendor prefixes?
 
-Coulis outputs only the declarations you write, so prefixes follow your own browser targets instead of a built-in list. Declare prefixed properties and expand them with a shorthand of the same name (a shorthand creates one class name holding all its declarations):
+Coulis outputs only the declarations you write: it ships no list of prefixes to apply automatically. It is deliberate:
+
+- **Bundle size**: a prefix list (and the browser data behind it) would grow the runtime for every application, whatever its targets.
+- **Your targets, not a guess**: which prefixes are still needed depends on the browsers an application supports, which only the application knows. A built-in list would either miss some or add dead ones.
+- **Explicit in the contract**: a prefixed property is declared like any other, so the contract shows exactly which prefixes are output, and removing one when a browser is dropped is a one-line change.
+
+Declare the prefixed properties and expand them with a shorthand of the same name (a shorthand creates one class name holding all its declarations):
 
 ```ts
 const { createStyles } = createCoulis({

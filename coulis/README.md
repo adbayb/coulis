@@ -162,11 +162,14 @@ export const App = () => {
 
 #### Why declare a contract?
 
-Every style goes through the contract given to `createCoulis`: the properties it accepts, the values each one takes (theme tokens, a list of values, a function, or any value with `true`), and the states (pseudo-classes, media queries, ...). It is a deliberate constraint, with three benefits:
+Every style goes through the contract given to `createCoulis`: the properties it accepts, the values each one takes (theme tokens, a list of values, a function, or any value with `true`), and the states (pseudo-classes, media queries, ...). It is a deliberate constraint:
 
-- **Fewer rules**: atomic rules are created per property and value pair, so the number of rules follows the number of values the contract allows, not the number of components or renders. A property bound to theme tokens (e.g. `padding: theme.spacings`) can only create as many rules as there are tokens, and every component setting it reuses them.
-- **A small API**: the contract is the single place where properties, tokens, shorthands, and states are declared. Styles, global styles, and keyframes share it, so there is no theming provider, no styled component factory, and no per-component configuration, and TypeScript rejects what the contract does not declare.
-- **No cache pollution across requests**: an instance keeps every rule it creates and, on a server, shares them across requests (see [why rules are shared](#why-are-rules-shared-across-server-requests)). With values constrained by the contract, the shared rules stay a known, bounded set: a request cannot add rules the others did not already have the right to create.
+- **A bounded number of rules**: rules are created per property and value pair, so their number follows the values the contract allows, not the number of components, renders, or requests. A property bound to theme tokens (e.g. `padding: theme.spacings`) creates at most one rule per token, reused by every component.
+- **Styles safe to share across requests**: a server instance keeps its rules for every request (see [why rules are shared](#why-are-rules-shared-across-server-requests)). Values constrained by the contract keep that shared set known in advance: a request can only create rules any other request could have created.
+- **A small, scoped API surface**: the contract is the only configuration, declared once per instance. Styles, global styles, and keyframes read it, so there is no theming provider, styled component factory, or per-component setup, and the instance only exposes what the contract declares.
+- **Type safety**: properties, values, shorthands, and states are typed from the contract, so TypeScript autocompletes tokens and rejects a property, value, or state it does not declare.
+- **Design consistency**: values bound to tokens or lists keep styles within the design system: a value outside it fails type checking instead of shipping.
+- **One contract per platform**: the web and React Native entry points share the same contract, so components set the same styles on both.
 
 Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [the next section](#why-set-values-computed-at-runtime-with-custom-properties)).
 

@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactNode } from "react";
+import type { CSSProperties, PropsWithChildren, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { createKeyframes, createStyles, setGlobalStyles } from "../helpers/coulis";
 
@@ -40,6 +40,15 @@ const animationName = createKeyframes({
 		marginVertical: 0,
 		transform: "scale(1)",
 	},
+});
+
+// Created once: the offset changes on every render, so it is set with a custom property instead of creating a rule per value.
+const movingBoxClassName = createStyles({
+	backgroundColor: "surfacePrimary",
+	borderRadius: "medium",
+	height: 50,
+	transform: "translateX(var(--offset))",
+	width: 50,
 });
 
 const App = () => {
@@ -95,6 +104,12 @@ const App = () => {
 				>
 					{TEXT}
 				</p>
+			</Example>
+			<Example title="With values computed at runtime">
+				<div
+					className={movingBoxClassName}
+					style={{ "--offset": `${(counter % 10) * 10}px` } as CSSProperties}
+				/>
 			</Example>
 			<Example title="With contextual styles">
 				<p

@@ -12,7 +12,7 @@
 
 - Atomic CSS: one rule and one class name per property and value pair, reused by every component, so the style sheet grows with the number of distinct values instead of the number of components.
 - **No build setup**: styles are created at runtime, so there is no compiler, bundler plugin, or CSS extraction step to configure (see the [examples](#-examples) with Vite, Next.js, and Expo).
-- A typed contract: properties, theme tokens, custom shorthands, and states (pseudo-classes, media queries, ...) are declared once, checked by TypeScript, and shared by styles, global styles, and keyframes.
+- A [typed contract](#why-declare-a-contract): properties, theme tokens, custom shorthands, and states (pseudo-classes, media queries, ...) are declared once, checked by TypeScript, and shared by styles, global styles, and keyframes.
 - **Blazing fast runtime**: about 2x faster than Emotion and Goober in the browser, and on par with StyleX, whose styles are compiled at build time (see the [benchmarks](#-benchmarks)).
 - A tiny runtime without any dependency (see the [bundle size comparison](#bundle-size)).
 - **Framework independent** on the web: it returns plain class names and imports no framework.
@@ -156,83 +156,88 @@ export const App = () => {
 
 <br>
 
-## 👨‍🍳 Patterns
+## 📚 Guides
 
-### How to implement server-side rendering?
+### Understanding Coulis
 
-Rendering style sheets on the server prevents FOUC (Flash Of Unstyled Content), where the user briefly sees unstyled content before styles apply in the browser. Coulis provides two methods returning the style sheets to render in the `<head />`, as `{ attributes, content }` objects (`String()` on the result gives the `<style>` tags):
+#### What makes Coulis fast while preserving a great developer experience (no build setup)?
 
-| Method                         | Returns                                                                                        | Use when                                                      |
-| ------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `getCriticalStyleSheets(html)` | The style sheets a rendered HTML needs: its atomic rules, plus every global rule and keyframes | The rendered HTML is available (e.g. `renderToString`)        |
-| `getStyleSheets()`             | Every style sheet generated so far by the instance                                             | The rendered HTML is not available (e.g. streaming rendering) |
+Build-time CSS-in-JS libraries are fast because a compiler turns styles into static class names, at the cost of a build setup. Runtime libraries need no setup, but usually serialize and hash styles on each render. Coulis keeps the runtime, and makes its hot path cheap:
 
-Styles are cached for the instance lifetime, so a server instance shares them across requests: prefer `getCriticalStyleSheets` so each page only ships its own CSS.
+- **Work done once per value**: each property, state, and value pair resolves to a class name cached in a map. A repeated value costs two lookups (its property, then its value): no serialization, hashing, or rule insertion. The `base` state skips the state lookup.
+- **A contract prepared upfront**: state templates are compiled when the instance is created, and each property's CSS name and unit are resolved once, on first use.
+- **Atomic rules**: a rule is created on the first use of its property and value pair, then shared by every component (see [why declare a contract](#why-declare-a-contract)).
+- **Cheap insertion in the browser**: a new rule is inserted alone and synchronously (`insertRule` for atomic rules, appended text for global ones), without rewriting the style sheet. Styles apply as soon as `createStyles` returns, so layout reads made right after (e.g. in React layout effects) see the styled layout.
+- **Hydration without double work**: style sheets rendered on a server list their class names, so the browser skips the rules the page already has.
+- **Cached extraction on the server**: serialized style sheets are reused until a rule is added or removed, and `getCriticalStyleSheets` reuses the class names found in the last HTML when it is rendered again.
+- **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [optimize rendering time with styles created once](#optimize-rendering-time-with-styles-created-once)).
 
-With the rendered HTML (critical styles):
+The developer experience comes from what is not needed:
 
-```tsx
-import { renderToString } from "react-dom/server";
-import { App } from "./App"; // Main component entry point (depending on your project specificities).
-import { coulis } from "./helpers/coulis"; // Factory instance created via `createCoulis` (see quickstart guide)
+- **No build setup**: styles are plain function calls, so there is no compiler, bundler plugin, or CSS extraction step, and they work the same in any bundler, test runner, or server.
+- **No framework coupling**: the web entry point returns class names and imports no framework, and React Native has [its own entry point](#how-to-use-coulis-with-react-native) over the same contract.
+- **No ordering to manage**: conflicting rules are [ordered by Coulis](#how-does-coulis-order-conflicting-rules), whatever the order of class names or calls.
+- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) that keep creating rules.
 
-export const renderHtml = () => {
-	const bodyContent = renderToString(<App />);
-	const headContent = String(coulis.getCriticalStyleSheets(bodyContent));
+See the [benchmarks](#-benchmarks) for the resulting figures.
 
-	return `<html>
-		<head>
-			${headContent}
-		</head>
-		<body>
-			<div id="root">${bodyContent}</div>
-		</body>
-	</html>`;
-};
-```
+#### Why declare a contract?
 
-With streaming rendering (here, the Next.js app router), call `getStyleSheets` once the styles are generated:
+Every style goes through the contract given to `createCoulis`: the properties it accepts, the values each one takes (theme tokens, a list of values, a function, or any value with `true`), and the states (pseudo-classes, media queries, ...). It is a deliberate constraint:
 
-```tsx
-useServerInsertedHTML(() => {
-	return getStyleSheets().map(({ attributes, content }) => {
-		return (
-			<style
-				{...attributes}
-				key={attributes["data-coulis-type"]}
-				dangerouslySetInnerHTML={{ __html: content }}
-			/>
-		);
-	});
-});
-```
+- **A bounded number of rules**: rules are created per property and value pair, so their number follows the values the contract allows, not the number of components, renders, or requests. A property bound to theme tokens (e.g. `padding: theme.spacings`) creates at most one rule per token, reused by every component.
+- **Styles safe to share across requests**: a server instance keeps its rules for every request (see [why rules are shared](#why-are-rules-shared-across-server-requests-by-design)). Values constrained by the contract keep that shared set known in advance: a request can only create rules any other request could have created.
+- **A small, scoped API surface**: the contract is the only configuration, declared once per instance. Styles, global styles, and keyframes read it, so there is no theming provider, styled component factory, or per-component setup, and the instance only exposes what the contract declares.
+- **Type safety and design consistency**: properties, values, shorthands, and states are typed from the contract, so TypeScript autocompletes tokens and rejects anything outside the design system before it ships.
+- **One contract per platform**: the web and React Native entry points share the same contract, so components set the same styles on both.
 
-In the browser, rules are inserted synchronously: styles apply as soon as `createStyles` returns, so layout reads made right after (for example, in React layout effects) see the styled layout.
+Open properties (declared with `true`) accept any value, so they are where this guarantee depends on the code: prefer tokens or lists where the design allows it, and keep values computed at runtime out of rules (see [optimize style sheet size](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime)).
 
-For more server-side integration recipes, the following examples can be checked:
+#### How does Coulis order conflicting rules?
 
-- **React**
-    - [Next.js with the app router](https://github.com/adbayb/coulis/tree/main/examples/nextjs-app-router), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/nextjs-app-router/src/components/coulis-registry.tsx).
-    - [Next.js with the pages router](https://github.com/adbayb/coulis/tree/main/examples/nextjs-pages-router), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/nextjs-pages-router/src/pages/_document.tsx).
-    - [Vite.js with server-side rendering](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react/src/entry-server.tsx).
-- **Other frameworks** (Angular, Vue, ...)
-    - Welcome to any contribution.
+Every atomic rule has the same specificity (a single class), so when two rules set the same property, the one inserted last wins. Coulis decides that order for the common conflicts, by inserting each rule into one of five style sheets, rendered in this order:
 
-### How to update or remove global styles?
+| Style sheet   | Rules                                                        | Effect                                         |
+| ------------- | ------------------------------------------------------------ | ---------------------------------------------- |
+| `global`      | Global styles, keyframes, and theme custom properties        | Any class overrides them                       |
+| `shorthand`   | CSS shorthand properties (e.g. `margin`, `border`)           | Longhands override them                        |
+| `longhand`    | Every other property                                         | They override shorthands                       |
+| `atShorthand` | CSS shorthand properties in a state starting with an at-rule | They override base values (e.g. a media query) |
+| `atLonghand`  | Every other property in a state starting with an at-rule     | They override everything above                 |
 
-`setGlobalStyles` returns a function that removes the rules. Calls with the same input are reference counted: rules are removed once every caller has removed them. It allows, for example, theme-dependent global styles set by nested providers:
+It brings:
+
+- **Predictable styles**: for these conflicts, the result does not depend on the order of class names, calls, or components, so a component renders the same wherever it is used.
+- **Flat specificity**: Coulis never raises specificity to settle a conflict (no `!important`, nested selectors, or repeated classes), so every rule stays a single class, easy to override.
+- **Shorthands and longhands that combine**: `margin` and `marginLeft` can be set together, the longhand always refines the shorthand.
+- **Responsive values that just work**: a value set in a media query state overrides the base one, without raising its specificity.
+- **The same order on a server and in the browser**: style sheets are rendered and hydrated in the same order.
+
+For example:
 
 ```tsx
-useInsertionEffect(() => {
-	return setGlobalStyles({
-		body: { backgroundColor: theme.surface, color: theme.text },
-	});
-}, [theme]);
+createStyles({ margin: 0, marginLeft: 8 }); // `margin-left: 8px` wins over `margin: 0`.
+createStyles({ padding: { base: 1, medium: 2 } }); // With a `medium` media query state, it wins when it matches.
 ```
 
-### How to add vendor prefixes?
+A custom shorthand mixing CSS shorthands and longhands goes with the shorthands, so it never overrides a longhand set by another class name.
 
-Coulis outputs only the declarations you write, so prefixes follow your own browser targets instead of a built-in list. Declare prefixed properties and expand them with a shorthand of the same name (a shorthand creates one class name holding all its declarations):
+Within a style sheet, rules keep their creation order, which can differ between server instances (it depends on the pages rendered before). Two cases are left to you:
+
+- **Two states that can match at once** with the same specificity (e.g. `:hover` and `:focus`): make the intended one win in the state itself (e.g. `coulis[selector]:focus:focus{coulis[declaration]}`).
+- **The same property set by separate calls**: class names from separate calls are not merged, so set each property in a single call.
+
+### Defining styles
+
+#### How to add vendor prefixes?
+
+Coulis outputs only the declarations you write: it ships no list of prefixes to apply automatically. It is deliberate:
+
+- **Bundle size**: a prefix list (and the browser data behind it) would grow the runtime for every application, whatever its targets.
+- **Your targets, not a guess**: which prefixes are still needed depends on the browsers an application supports, which only the application knows. A built-in list would either miss some or add dead ones.
+- **Explicit in the contract**: a prefixed property is declared like any other, so the contract shows exactly which prefixes are output, and removing one when a browser is dropped is a one-line change.
+
+Declare the prefixed properties and expand them with a shorthand of the same name (a shorthand creates one class name holding all its declarations):
 
 ```ts
 const { createStyles } = createCoulis({
@@ -245,7 +250,74 @@ const { createStyles } = createCoulis({
 });
 ```
 
-### How to speed up rendering with styles created once?
+#### How to update or remove global styles?
+
+`setGlobalStyles` returns a function that removes the rules. Calls with the same input are reference counted: rules are removed once every caller has removed them, so two components setting the same global styles do not remove them from each other.
+
+It suits global styles that exist only while something is rendered:
+
+- **A component's side effect on the page**: a modal locking the page scroll while it is open.
+- **A part of the application that unmounts**: the global styles of a route, a lazily loaded feature, or a micro-frontend, removed when it leaves the page.
+- **Styles depending on a value that cannot be selected with an attribute**: theme-dependent rules set by nested providers, when no element can carry a `data-theme` attribute for them.
+
+```tsx
+const Modal = ({ children }: PropsWithChildren) => {
+	useInsertionEffect(() => {
+		const removeGlobalStyles = setGlobalStyles({ body: { overflow: "hidden" } });
+
+		return () => {
+			removeGlobalStyles(); // The rule is removed once the last open modal has called it.
+		};
+	}, []);
+
+	return <div role="dialog">{children}</div>;
+};
+```
+
+Global styles that only switch between a few known values (a theme, a color scheme, a direction) do not need it: set them once, each one selected with an attribute (e.g. `[data-theme="dark"]{...}`), and change the attribute. They stay the same for every render, keep their order, and work the same on a server, where removing a rule does not isolate a request: concurrent renders share the instance and see each other's global rules until they are removed.
+
+```tsx
+// Set once, in the module scope: every theme has its rule, the attribute selects one.
+setGlobalStyles({
+	'[data-theme="dark"]': { backgroundColor: "neutralDark", color: "neutralLight" },
+	'[data-theme="light"]': { backgroundColor: "neutralLight", color: "neutralDark" },
+});
+
+const Root = ({ children, theme }: PropsWithChildren<{ theme: "dark" | "light" }>) => {
+	return <div data-theme={theme}>{children}</div>; // Switching the theme only changes the attribute.
+};
+```
+
+### How to optimize performance?
+
+#### Optimize style sheet size with custom properties for values computed at runtime
+
+Rules are kept for the instance lifetime and [shared across server requests](#why-are-rules-shared-across-server-requests-by-design), which only stays cheap for styles written in the code. A value computed at runtime (a position, a size taken from data, a color picked by the user, ...) creates a rule for each new value, never released:
+
+- **Memory**: they accumulate for as long as the server runs, and in the style sheets of a document for as long as the page stays open.
+- **Response size**: `getStyleSheets` sends them to every page.
+- **Privacy**: a value taken from the data of a request ends up in the pages sent to the others.
+
+Set such a value with a [custom property](https://developer.mozilla.org/en-US/docs/Web/CSS/--*) instead: the rule is written once, and the value stays in the element.
+
+```tsx
+const className = createStyles({ transform: "translateX(var(--x))" }); // One rule, whatever the value.
+
+const Item = ({ x }: { x: number }) => {
+	return (
+		<div
+			className={className}
+			style={{ "--x": `${x}px` } as CSSProperties}
+		/>
+	);
+};
+```
+
+The same goes for global styles and keyframes: keep them the same for every render (see [how to switch global styles with an attribute](#how-to-update-or-remove-global-styles)).
+
+Since nothing fails when this is missed (the page looks right, the rules only pile up), Coulis checks it for you: in development, a warning is logged once a property (or the global styles and keyframes) reaches 100 distinct rules, far above what styles written in the code create. Nothing is checked in production, and the check is removed from production bundles.
+
+#### Optimize rendering time with styles created once
 
 `createStyles` can be called during render: class names are cached, so a repeated value only costs cache lookups (its property, then its value) instead of creating a rule. This cost still grows with the number of values and of rendered elements. For styles that do not depend on props or state, call `createStyles` in the module scope: the class names are created once, when the module is evaluated, and a render only reads a string.
 
@@ -295,11 +367,81 @@ A value only known during render keeps its own call, next to the class names cre
 <li className={`${itemClassName} ${createStyles({ color })}`}>{item}</li>
 ```
 
-Set each property in a single call: class names from separate calls are not merged, so two rules setting the same property apply in the order they were created, whatever the order of the class names.
-
 Rules created in the module scope are part of the instance like any other: `getCriticalStyleSheets(html)` returns them for the pages using their class names.
 
-### How to use Coulis with React Native?
+### Rendering on the server
+
+#### How to implement server-side rendering?
+
+Rendering style sheets on the server prevents FOUC (Flash Of Unstyled Content), where the user briefly sees unstyled content before styles apply in the browser. Coulis provides two methods returning the style sheets to render in the `<head />`, as `{ attributes, content }` objects (`String()` on the result gives the `<style>` tags):
+
+| Method                         | Returns                                                                                        | Use when                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `getCriticalStyleSheets(html)` | The style sheets a rendered HTML needs: its atomic rules, plus every global rule and keyframes | The rendered HTML is available (e.g. `renderToString`)        |
+| `getStyleSheets()`             | Every style sheet generated so far by the instance                                             | The rendered HTML is not available (e.g. streaming rendering) |
+
+With the rendered HTML (critical styles):
+
+```tsx
+import { renderToString } from "react-dom/server";
+import { App } from "./App"; // Main component entry point (depending on your project specificities).
+import { coulis } from "./helpers/coulis"; // Factory instance created via `createCoulis` (see quickstart guide)
+
+export const renderHtml = () => {
+	const bodyContent = renderToString(<App />);
+	const headContent = String(coulis.getCriticalStyleSheets(bodyContent));
+
+	return `<html>
+		<head>
+			${headContent}
+		</head>
+		<body>
+			<div id="root">${bodyContent}</div>
+		</body>
+	</html>`;
+};
+```
+
+With streaming rendering (here, the Next.js app router), call `getStyleSheets` once the styles are generated:
+
+```tsx
+useServerInsertedHTML(() => {
+	return getStyleSheets().map(({ attributes, content }) => {
+		return (
+			<style
+				{...attributes}
+				key={attributes["data-coulis-type"]}
+				dangerouslySetInnerHTML={{ __html: content }}
+			/>
+		);
+	});
+});
+```
+
+For more server-side integration recipes, the following examples can be checked:
+
+- **React**
+    - [Next.js with the app router](https://github.com/adbayb/coulis/tree/main/examples/nextjs-app-router), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/nextjs-app-router/src/components/coulis-registry.tsx).
+    - [Next.js with the pages router](https://github.com/adbayb/coulis/tree/main/examples/nextjs-pages-router), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/nextjs-pages-router/src/pages/_document.tsx).
+    - [Vite.js with server-side rendering](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react), more specifically, [this snippet](https://github.com/adbayb/coulis/tree/main/examples/vite-ssr-react/src/entry-server.tsx).
+- **Other frameworks** (Angular, Vue, ...)
+    - Welcome to any contribution.
+
+#### Why are rules shared across server requests by design?
+
+By design, an instance keeps every rule it creates and shares them across requests, instead of scoping them per request. It is what makes a server render fast (a style already seen costs a lookup), and it is safe as long as styles are written in the code:
+
+- **Bounded**: their number follows the values the [contract](#why-declare-a-contract) allows, not the traffic.
+- **Harmless**: an atomic rule only applies to the elements carrying its class name, so a rule created for another page changes nothing in the current one.
+- **Small responses**: `getCriticalStyleSheets` only keeps the atomic rules of the given HTML, whatever the other requests created. `getStyleSheets` sends the rules created so far, as a style sheet built ahead of time would: bounded too, as long as [values computed at runtime](#optimize-style-sheet-size-with-custom-properties-for-values-computed-at-runtime) do not create rules.
+
+Scoping rules per request would not be safe: styles created in the module scope, or by a module loaded lazily during a request, exist once per instance, so a request starting from an empty scope would miss them without any error.
+
+Rules are kept in their creation order, which depends on the pages rendered before: see [how Coulis orders conflicting rules](#how-does-coulis-order-conflicting-rules) for the cases where it matters.
+
+### Rendering on React Native
+
+#### How to use Coulis with React Native?
 
 Import from the dedicated entry point:
 
@@ -328,8 +470,8 @@ Median of three runs of `pnpm --filter @coulis/benchmark benchmark`, rendering a
 
 | Runtime         | Coulis |           Emotion |            Goober | styled-components |              StyleX |
 | --------------- | -----: | ----------------: | ----------------: | ----------------: | ------------------: |
-| Browser (ops/s) |  1,815 | 816 (2.2x slower) | 867 (2.1x slower) | 625 (2.9x slower) | 1,689 (1.1x slower) |
-| Server (ops/s)  |  1,130 | 580 (1.9x slower) | 887 (1.3x slower) | 252 (4.5x slower) | 1,076 (1.1x slower) |
+| Browser (ops/s) |  1,828 | 825 (2.2x slower) | 864 (2.1x slower) | 627 (2.9x slower) | 1,711 (1.1x slower) |
+| Server (ops/s)  |  1,160 | 596 (1.9x slower) | 905 (1.3x slower) | 259 (4.5x slower) | 1,095 (1.1x slower) |
 
 These results are hardware- and runtime-dependent.
 
@@ -339,7 +481,7 @@ Minified, tree-shaken browser ESM bundles measured with esbuild 0.28.2 (`bundle:
 
 | Library                     | Version   | Minified + gzip |
 | --------------------------- | --------- | --------------: |
-| Coulis                      | workspace |         2.61 kB |
+| Coulis                      | workspace |         2.60 kB |
 | Emotion (`@emotion/css`)    | 11.13.5   |         6.28 kB |
 | Goober                      | 2.1.19    |         1.11 kB |
 | styled-components           | 6.6.0     |        10.99 kB |

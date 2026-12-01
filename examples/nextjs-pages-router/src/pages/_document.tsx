@@ -31,7 +31,13 @@ class MyDocument extends Document {
 	public override render() {
 		return (
 			<Html lang="en">
-				<Head />
+				<Head>
+					<link
+						href="/logo.svg"
+						rel="icon"
+						type="image/svg+xml"
+					/>
+				</Head>
 				<body>
 					<Main />
 					<NextScript />

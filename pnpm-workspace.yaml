@@ -2,6 +2,7 @@ packages:
     - "examples/*"
     - "tools/*"
     - "coulis"
+    - "website"
 saveExact: true
 verifyDepsBeforeRun: "warn"
 update:

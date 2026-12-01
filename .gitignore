@@ -151,3 +151,6 @@ expo-env.d.ts
 .DS_Store
 .turbo
 test-results
+
+# Website
+website/public

@@ -158,6 +158,28 @@ export const App = () => {
 
 ## 👨‍🍳 Patterns
 
+### Understanding Coulis
+
+#### What makes Coulis fast while preserving a great developer experience (no build setup)?
+
+Build-time CSS-in-JS libraries are fast because a compiler turns styles into static class names, at the cost of a build setup. Runtime libraries need no setup, but usually serialize and hash styles on each render. Coulis keeps the runtime, and makes its hot path cheap:
+
+- **Work done once per value**: each property, state, and value pair resolves to a class name cached in a map. A repeated value costs two lookups (its property, then its value): no serialization, hashing, or rule insertion. The `base` state skips the state lookup.
+- **A contract prepared upfront**: state templates are compiled when the instance is created, and each property's CSS name and unit are resolved once, on first use.
+- **Atomic rules**: a rule is created on the first use of its property and value pair, then shared by every component (see [why declare a contract](#why-declare-a-contract)).
+- **Cheap insertion in the browser**: a new rule is inserted alone and synchronously (`insertRule` for atomic rules, appended text for global ones), without rewriting the style sheet.
+- **Hydration without double work**: style sheets rendered on a server list their class names, so the browser skips the rules the page already has.
+- **Cached extraction on the server**: serialized style sheets are reused until a rule is added or removed, and `getCriticalStyleSheets` reuses the class names found in the last HTML when it is rendered again.
+- **Styles created once**: `createStyles` called in the module scope costs nothing at render (see [why create static styles in the module scope](#why-create-static-styles-in-the-module-scope)).
+
+The developer experience comes from what is not needed:
+
+- **No build setup**: styles are plain function calls, so there is no compiler, bundler plugin, or CSS extraction step, and they work the same in any bundler, test runner, or server.
+- **No framework coupling**: the web entry point returns class names and imports no framework, and React Native has [its own entry point](#how-to-use-coulis-with-react-native) over the same contract.
+- **Mistakes caught early**: the [contract](#why-declare-a-contract) types every property, value, and state, and a development warning reports [values computed at runtime](#why-set-values-computed-at-runtime-with-custom-properties) that keep creating rules.
+
+See the [benchmarks](#-benchmarks) for the resulting figures.
+
 ### Defining styles
 
 #### Why declare a contract?

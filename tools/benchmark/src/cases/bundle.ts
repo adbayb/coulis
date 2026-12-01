@@ -4,20 +4,20 @@
  *   development-only code removed.
  */
 import path from "node:path";
-import { buildSync } from "esbuild";
+import { build } from "rolldown";
 
 const CASE_NAMES = ["coulis", "emotion", "goober", "styled-components", "stylex"];
 
-buildSync({
-	bundle: true,
-	define: { "process.env.NODE_ENV": '"production"' },
-	entryPoints: Object.fromEntries(
-		CASE_NAMES.map((name) => {
-			return [name, path.resolve(import.meta.dirname, name, "browser.tsx")];
-		}),
-	),
-	format: "iife",
-	minify: true,
-	outdir: path.resolve(import.meta.dirname, "../../dist"),
-	target: "es2020",
-});
+void build(
+	CASE_NAMES.map((name) => {
+		return {
+			input: path.resolve(import.meta.dirname, name, "browser.tsx"),
+			output: {
+				file: path.resolve(import.meta.dirname, "../../dist", `${name}.js`),
+				minify: true,
+			},
+			platform: "browser",
+			transform: { define: { "process.env.NODE_ENV": '"production"' } },
+		};
+	}),
+);

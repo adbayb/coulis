@@ -156,7 +156,7 @@ export const App = () => {
 
 <br>
 
-## 👨‍🍳 Patterns
+## 📚 Guides
 
 ### Understanding Coulis
 

@@ -240,7 +240,19 @@ const Modal = ({ children }: PropsWithChildren) => {
 };
 ```
 
-Global styles that only switch between a few known values (a theme, a color scheme, a direction) do not need it: set them once, each one selected with an attribute (e.g. `[data-theme="dark"] body{...}`), and change the attribute. They stay the same for every render, keep their order, and work the same on a server, where removing a rule does not isolate a request: concurrent renders share the instance and see each other's global rules until they are removed.
+Global styles that only switch between a few known values (a theme, a color scheme, a direction) do not need it: set them once, each one selected with an attribute (e.g. `[data-theme="dark"]{...}`), and change the attribute. They stay the same for every render, keep their order, and work the same on a server, where removing a rule does not isolate a request: concurrent renders share the instance and see each other's global rules until they are removed.
+
+```tsx
+// Set once, in the module scope: every theme has its rule, the attribute selects one.
+setGlobalStyles({
+	'[data-theme="dark"]': { backgroundColor: "neutralDark", color: "neutralLight" },
+	'[data-theme="light"]': { backgroundColor: "neutralLight", color: "neutralDark" },
+});
+
+const Root = ({ children, theme }: PropsWithChildren<{ theme: "dark" | "light" }>) => {
+	return <div data-theme={theme}>{children}</div>; // Switching the theme only changes the attribute.
+};
+```
 
 ### How to optimize performance?
 

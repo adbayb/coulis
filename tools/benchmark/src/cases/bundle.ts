@@ -8,9 +8,9 @@ import { build } from "rolldown";
 
 const CASE_NAMES = ["coulis", "emotion", "goober", "styled-components", "stylex"];
 
-void build(
-	CASE_NAMES.map((name) => {
-		return {
+void Promise.all(
+	CASE_NAMES.map(async (name) => {
+		return build({
 			input: path.resolve(import.meta.dirname, name, "browser.tsx"),
 			output: {
 				file: path.resolve(import.meta.dirname, "../../dist", `${name}.js`),
@@ -18,6 +18,6 @@ void build(
 			},
 			platform: "browser",
 			transform: { define: { "process.env.NODE_ENV": '"production"' } },
-		};
+		});
 	}),
 );

@@ -1,4 +1,4 @@
-import type { CSSProperties, PropsWithChildren, ReactNode } from "react";
+import type { PropsWithChildren, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { createKeyframes, createStyles, setGlobalStyles } from "../helpers/coulis";
 
@@ -108,7 +108,7 @@ const App = () => {
 			<Example title="With values computed at runtime">
 				<div
 					className={movingBoxClassName}
-					style={{ "--offset": `${(counter % 10) * 10}px` } as CSSProperties}
+					style={{ "--offset": `${(counter % 10) * 10}px` }}
 				/>
 			</Example>
 			<Example title="With contextual styles">

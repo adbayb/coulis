@@ -218,6 +218,18 @@ const Item = ({ x }: { x: number }) => {
 };
 ```
 
+React types do not declare custom properties, hence the `as CSSProperties` cast. To drop it across an application, declare them once in a `.d.ts` file (as in the [examples](https://github.com/adbayb/coulis/tree/main/examples/vite-csr-react/src/react.d.ts)):
+
+```ts
+declare module "react" {
+	interface CSSProperties {
+		[name: `--${string}`]: number | string;
+	}
+}
+
+export {}; // A module augments React types instead of replacing them.
+```
+
 The same goes for global styles and keyframes: keep them the same for every render, and select what changes at runtime with an attribute (e.g. `[data-theme="dark"]`) or set it with a custom property. Global rules apply to every page, so on a server, one set for a request would also style the pages of the others.
 
 Since nothing fails when this is missed (the page looks right, the rules only pile up), Coulis checks it for you: in development, a warning is logged once a property (or the global styles and keyframes) reaches 100 distinct rules, far above what styles written in the code create. Nothing is checked in production, and the check is removed from production bundles.

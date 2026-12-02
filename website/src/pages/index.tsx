@@ -77,11 +77,13 @@ const className = createStyles({
 	padding: "medium",
 });
 
-// A plain class name string, usable by any framework:
-// React: <button className={className}>Order</button>
-// Solid: <button class={className}>Order</button>
-// React Native ("coulis/react-native" returns a style object):
-// <Text style={className}>Order</Text>`;
+/*
+ * A plain class name string, usable by any framework:
+ * - React: <button className={className}>Order</button>
+ * - Solid: <button class={className}>Order</button>
+ * - React Native ("coulis/react-native" returns a style object):
+ *   <Text style={className}>Order</Text>
+ */`;
 
 export default function HomePage() {
 	return (

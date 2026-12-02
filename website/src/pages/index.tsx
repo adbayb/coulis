@@ -75,7 +75,15 @@ const { createStyles } = createCoulis({
 const className = createStyles({
 	color: { base: "ink", hover: "sauce" },
 	padding: "medium",
-});`;
+});
+
+/*
+ * A plain class name string, usable by any framework:
+ * - React: <button className={className}>Order</button>
+ * - Solid: <button class={className}>Order</button>
+ * - React Native ("coulis/react-native" returns a style object):
+ *   <Text style={className}>Order</Text>
+ */`;
 
 export default function HomePage() {
 	return (
@@ -235,31 +243,32 @@ export default function HomePage() {
 						minColumnWidth="12rem"
 					>
 						<Feature
+							title="Fast and tiny"
+							icon="bolt"
+						>
+							A tiny runtime that outpaces popular CSS-in-JS libraries: each rule is
+							cached and inserted once, so your app stays fast.
+						</Feature>
+						<Feature
 							title="Atomic CSS"
 							icon="grid"
 						>
-							One rule per property and value, so the style sheet grows with distinct
-							values, not components.
+							One rule per property and value, shared by every component, so your CSS
+							grows with values, not components.
 						</Feature>
 						<Feature
-							title="No build setup"
-							icon="bolt"
-						>
-							Styles are created at runtime: works with Vite, Next.js, and Expo as is.
-						</Feature>
-						<Feature
-							title="Typed contract"
+							title="Type safety"
 							icon="check"
 						>
-							Properties, tokens, shorthands, and states are declared once, checked by
-							TypeScript, and shared by styles, global styles, and keyframes.
+							One contract for tokens, shorthands, and states: autocompletion
+							everywhere, and typos caught before they ship.
 						</Feature>
 						<Feature
-							title="Everywhere"
+							title="Works everywhere"
 							icon="droplet"
 						>
-							Framework independent on the web, React Native support, and streaming
-							SSR.
+							No build setup: install and start styling, with instant feedback. Any
+							framework, React Native, and streaming SSR.
 						</Feature>
 					</Grid>
 				</Section>

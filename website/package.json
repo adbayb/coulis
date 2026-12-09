@@ -8,8 +8,8 @@
 		"start": "pnpm prepare:public && next dev --port 3004"
 	},
 	"dependencies": {
-		"@adbayb/design-system": "^0.1.0",
-		"next": "^16.4.6",
+		"@adbayb/design-system": "^0.3.0",
+		"next": "^16.5.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1"
 	},

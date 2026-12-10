@@ -113,6 +113,7 @@ export default function HomePage() {
 						alignItems="center"
 						backgroundColor="backgroundSecondary"
 						borderRadius="3xl"
+						boxShadow="raised"
 						display="flex"
 						height={{ base: 120, medium: 190 }}
 						justifyContent="center"
@@ -137,6 +138,7 @@ export default function HomePage() {
 						<Box
 							as="h1"
 							color="foregroundPrimary"
+							fontFamily="display"
 							fontSize={{ base: "4xl", medium: "5xl" }}
 							fontWeight="extrabold"
 							lineHeight="none"
@@ -193,7 +195,7 @@ export default function HomePage() {
 						</Box>
 					</Box>
 					<Box
-						borderColor="borderSecondary"
+						borderColor="borderPrimary"
 						borderLeftStyle={{ base: "none", large: "solid" }}
 						borderLeftWidth={1}
 						borderTopStyle={{ base: "solid", large: "none" }}
@@ -207,6 +209,7 @@ export default function HomePage() {
 						<Box
 							as="h2"
 							color="foregroundPrimary"
+							fontFamily="display"
 							fontSize="base"
 							fontWeight="semibold"
 							lineHeight="tight"

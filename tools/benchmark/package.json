@@ -14,7 +14,7 @@
 		"build": "tsx ./src/cases/stylex/build.ts"
 	},
 	"devDependencies": {
-		"@babel/core": "8.1.5",
+		"@babel/core": "8.1.8",
 		"@babel/plugin-syntax-jsx": "8.1.5",
 		"@babel/plugin-syntax-typescript": "8.1.5",
 		"@emotion/css": "11.13.5",
@@ -23,13 +23,13 @@
 		"@stylexjs/stylex": "0.19.2",
 		"coulis": "workspace:*",
 		"goober": "2.2.0",
-		"playwright": "1.65.2",
+		"playwright": "1.66.0",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
-		"rolldown": "1.4.0",
+		"rolldown": "1.5.1",
 		"styled-components": "6.7.0",
 		"tinybench": "6.2.5",
-		"tsx": "4.23.15",
+		"tsx": "4.23.16",
 		"typescript": "7.0.2"
 	}
 }

@@ -9,12 +9,12 @@
 	},
 	"dependencies": {
 		"coulis": "workspace:^",
-		"next": "^16.5.1",
+		"next": "^16.5.2",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1"
 	},
 	"devDependencies": {
-		"@types/react": "19.3.3",
+		"@types/react": "19.3.4",
 		"@types/react-dom": "19.3.0"
 	}
 }

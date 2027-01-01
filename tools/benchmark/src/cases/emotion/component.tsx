@@ -6,6 +6,7 @@ export const EmotionComponent = () => {
 	return (
 		<TableShell>
 			{ROW_INDEXES.map((index) => {
+				// oxlint-disable-next-line react/todo -- React Compiler lacks this syntax, which is the Emotion usage being measured.
 				const className = css`
 					background-color: ${BACKGROUND_COLORS[index % BACKGROUND_COLORS.length]};
 				`;

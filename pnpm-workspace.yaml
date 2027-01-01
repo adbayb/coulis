@@ -26,7 +26,3 @@ permissions:
         build: true
     esbuild:
         build: true
-skills:
-    dirs:
-        - .agents/skills
-        - .claude/skills

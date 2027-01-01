@@ -112,7 +112,7 @@ export default function HomePage() {
 					<Box
 						alignItems="center"
 						backgroundColor="backgroundSecondary"
-						borderRadius="3xl"
+						borderRadius="2xl"
 						boxShadow="raised"
 						display="flex"
 						height={{ base: 120, medium: 190 }}
@@ -140,7 +140,7 @@ export default function HomePage() {
 							color="foregroundPrimary"
 							fontFamily="display"
 							fontSize={{ base: "4xl", medium: "5xl" }}
-							fontWeight="extrabold"
+							fontWeight="bold"
 							lineHeight="none"
 							unsafe_style={{ letterSpacing: "-0.055em" }}
 						>
@@ -176,13 +176,13 @@ export default function HomePage() {
 						>
 							<Badge
 								icon="heart"
-								variant="accent"
+								variant="note"
 							>
 								Open Source
 							</Badge>
 							<Badge
 								icon="star"
-								variant="accent"
+								variant="note"
 							>
 								MIT License
 							</Badge>
@@ -211,7 +211,7 @@ export default function HomePage() {
 							color="foregroundPrimary"
 							fontFamily="display"
 							fontSize="base"
-							fontWeight="semibold"
+							fontWeight="bold"
 							lineHeight="tight"
 							marginBottom={4}
 						>
@@ -288,8 +288,8 @@ export default function HomePage() {
 							return (
 								<Card
 									key={benchmark.label}
-									label={benchmark.label}
 									title={benchmark.value}
+									eyebrow={benchmark.label}
 								>
 									{benchmark.comparison}
 								</Card>

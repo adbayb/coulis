@@ -1,8 +1,6 @@
-import { getCriticalStyleSheets, resetStyles } from "@adbayb/design-system";
+import { getCriticalStyleSheets } from "@adbayb/design-system";
 import type { DocumentContext } from "next/document";
 import Document, { Head, Html, Main, NextScript } from "next/document";
-
-resetStyles();
 
 class WebsiteDocument extends Document {
 	public static override async getInitialProps(context: DocumentContext) {
